@@ -13,8 +13,8 @@ const MIDDLE_Y = 178;
 const BASELINE_Y = 299;
 const DESCENDER_Y = 365;
 
-const COMMON_LINE = { color: 150, weight: 2 };
-const CASE_LINE = { color: 225, weight: 1 };
+const COMMON_LINE = { color: 190, weight: 1.5 };
+const CASE_LINE = { color: 232, weight: 1 };
 
 const GUIDE_LINES = [
   { y: CAP_Y, ...COMMON_LINE },
@@ -189,11 +189,11 @@ const prevButton = document.getElementById("btn-prev");
 const nextButton = document.getElementById("btn-next");
 const undoButton = document.getElementById("btn-undo");
 const clearButton = document.getElementById("btn-clear");
-const guideButton = document.getElementById("btn-guide");
+const guideToggle = document.getElementById("guide-toggle");
 
-guideButton.addEventListener("click", () => {
-  showGuideLetter = !showGuideLetter;
-  guideButton.textContent = showGuideLetter ? "가이드 끄기" : "가이드 켜기";
+showGuideLetter = guideToggle.checked;
+guideToggle.addEventListener("change", () => {
+  showGuideLetter = guideToggle.checked;
 });
 
 function updateButtons() {
