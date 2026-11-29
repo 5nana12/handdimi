@@ -54,7 +54,7 @@ body {
   cursor: pointer;
 }
 
-.btn:hover { background: #f5f5f5; }
+.btn:not(:disabled):hover { background: #f5f5f5; }
 .btn:disabled { opacity: 0.45; cursor: default; }
 .btn-wide { width: 168px; }
 .btn-mid { width: 148px; }
@@ -68,7 +68,7 @@ body {
   color: #fff;
 }
 
-.btn-primary:hover { background: #111; }
+.btn-primary:not(:disabled):hover { background: #111; }
 
 .field {
   display: grid;
