@@ -185,7 +185,7 @@ body {
 .progress { margin-left: auto; margin-right: min(7.5%, 84px); font-size: 20px; }
 
 #canvas-box {
-  aspect-ratio: 1118 / 478;
+  aspect-ratio: 1118 / 420;
   border: 1px solid var(--line);
   line-height: 0;
 }

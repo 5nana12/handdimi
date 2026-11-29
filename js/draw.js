@@ -4,17 +4,27 @@ import { continueWork } from "./file.js";
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 
 const CANVAS_WIDTH = 1118;
-const CANVAS_HEIGHT = 478;
+const CANVAS_HEIGHT = 420;
 const PEN_SIZE = 18;
 const HISTORY_LIMIT = 50;
 
-const GUIDE_LINES = [
-  { name: "윗선", y: 62 },
-  { name: "중간선", y: 178 },
-  { name: "기준선", y: 299 },
-  { name: "아랫선", y: 365 },
-];
+const CAP_Y = 62;
+const MIDDLE_Y = 178;
 const BASELINE_Y = 299;
+const DESCENDER_Y = 365;
+
+const COMMON_LINE = { color: 150, weight: 2 };
+const CASE_LINE = { color: 225, weight: 1 };
+
+const GUIDE_LINES = [
+  { y: CAP_Y, ...COMMON_LINE },
+  { y: MIDDLE_Y, ...CASE_LINE },
+  { y: BASELINE_Y, ...COMMON_LINE },
+  { y: DESCENDER_Y, ...CASE_LINE },
+];
+const GUIDE_LINE_MARGIN = 31;
+const GUIDE_LETTER_COLOR = [0, 0, 0, 13];
+const GUIDE_LETTER_FONT = "Arial";
 
 const OVERVIEW_PAGE = "./font.html";
 const MY_FONTS_PAGE = "./file.html";
@@ -39,15 +49,19 @@ function remember() {
   if (steps.length > HISTORY_LIMIT) steps.shift();
 }
 
+let guideLetterSize = 0;
+
 const sketch = (p) => {
   p.setup = () => {
     const canvas = p.createCanvas(CANVAS_WIDTH, CANVAS_HEIGHT);
     canvas.parent("canvas-box");
+    guideLetterSize = measureGuideLetterSize(p);
   };
 
   p.draw = () => {
     p.background(255);
     drawGuideLines(p);
+    drawGuideLetter(p);
 
     p.stroke(34);
     p.strokeWeight(PEN_SIZE);
@@ -99,18 +113,28 @@ const sketch = (p) => {
 };
 
 function drawGuideLines(p) {
-  p.textSize(10);
-  p.textAlign(p.LEFT, p.CENTER);
-
   for (const line of GUIDE_LINES) {
-    p.stroke(line.y === BASELINE_Y ? 140 : 210);
-    p.strokeWeight(1);
-    p.line(31, line.y, 1041, line.y);
-
-    p.noStroke();
-    p.fill(60);
-    p.text(line.name, 974, line.y - 3);
+    p.stroke(line.color);
+    p.strokeWeight(line.weight);
+    p.line(GUIDE_LINE_MARGIN, line.y, CANVAS_WIDTH - GUIDE_LINE_MARGIN, line.y);
   }
+}
+
+function measureGuideLetterSize(p) {
+  const sampleSize = 100;
+  p.textFont(GUIDE_LETTER_FONT);
+  p.textSize(sampleSize);
+  const capHeight = p.drawingContext.measureText("H").actualBoundingBoxAscent;
+  return sampleSize * (BASELINE_Y - CAP_Y) / capHeight;
+}
+
+function drawGuideLetter(p) {
+  p.noStroke();
+  p.fill(...GUIDE_LETTER_COLOR);
+  p.textFont(GUIDE_LETTER_FONT);
+  p.textSize(guideLetterSize);
+  p.textAlign(p.CENTER, p.BASELINE);
+  p.text(currentLetter(), CANVAS_WIDTH / 2, BASELINE_Y);
 }
 
 function drawStroke(p, stroke) {
