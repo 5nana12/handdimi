@@ -177,7 +177,6 @@ async function loadWork() {
       letterStrokes[letter] = saved.data.letterStrokes[letter] || [];
     }
     currentIndex = saved.data.currentIndex || 0;
-    updateScreen();
   } catch (error) {
     console.error("이어하기 불러오기 실패:", error);
   }
