@@ -116,8 +116,6 @@ function drawStroke(p, stroke) {
   p.endShape();
 }
 
-new p5(sketch);
-
 function sendLetterToFont(letter) {
   const strokes = letterStrokes[letter];
 
@@ -225,5 +223,7 @@ document.getElementById("btn-my-fonts").addEventListener("click", async () => {
   location.href = MY_FONTS_PAGE;
 });
 
+await loadWork();
 updateScreen();
-loadWork();
+document.querySelector(".info").removeAttribute("data-loading");
+new p5(sketch);
