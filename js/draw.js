@@ -13,8 +13,8 @@ const MIDDLE_Y = 178;
 const BASELINE_Y = 299;
 const DESCENDER_Y = 365;
 
-const COMMON_LINE = { color: 190, weight: 1.5 };
-const CASE_LINE = { color: 232, weight: 1 };
+const COMMON_LINE = { color: 214, weight: 1, dash: [] };
+const CASE_LINE = { color: 222, weight: 1, dash: [4, 6] };
 
 const GUIDE_LINES = [
   { y: CAP_Y, ...COMMON_LINE },
@@ -23,7 +23,7 @@ const GUIDE_LINES = [
   { y: DESCENDER_Y, ...CASE_LINE },
 ];
 const GUIDE_LINE_MARGIN = 31;
-const GUIDE_LETTER_COLOR = [0, 0, 0, 13];
+const GUIDE_LETTER_COLOR = [0, 0, 0, 10];
 const GUIDE_LETTER_FONT = "Arial";
 
 const OVERVIEW_PAGE = "./font.html";
@@ -50,10 +50,10 @@ function remember() {
 }
 
 let guideLetterSize = 0;
-let showGuideLetter = true;
 
 const sketch = (p) => {
   p.setup = () => {
+    p.pixelDensity(2);
     const canvas = p.createCanvas(CANVAS_WIDTH, CANVAS_HEIGHT);
     canvas.parent("canvas-box");
     guideLetterSize = measureGuideLetterSize(p);
@@ -119,8 +119,10 @@ function drawGuideLines(p) {
   for (const line of GUIDE_LINES) {
     p.stroke(line.color);
     p.strokeWeight(line.weight);
+    p.drawingContext.setLineDash(line.dash);
     p.line(GUIDE_LINE_MARGIN, line.y, CANVAS_WIDTH - GUIDE_LINE_MARGIN, line.y);
   }
+  p.drawingContext.setLineDash([]);
 }
 
 function measureGuideLetterSize(p) {
@@ -132,8 +134,6 @@ function measureGuideLetterSize(p) {
 }
 
 function drawGuideLetter(p) {
-  if (!showGuideLetter) return;
-
   p.noStroke();
   p.fill(...GUIDE_LETTER_COLOR);
   p.textFont(GUIDE_LETTER_FONT);
@@ -190,12 +190,6 @@ const prevButton = document.getElementById("btn-prev");
 const nextButton = document.getElementById("btn-next");
 const undoButton = document.getElementById("btn-undo");
 const clearButton = document.getElementById("btn-clear");
-const guideToggle = document.getElementById("guide-toggle");
-
-showGuideLetter = guideToggle.checked;
-guideToggle.addEventListener("change", () => {
-  showGuideLetter = guideToggle.checked;
-});
 
 function updateButtons() {
   undoButton.disabled = history[currentLetter()].length === 0;
