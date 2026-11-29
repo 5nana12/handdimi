@@ -1,5 +1,4 @@
 import { p5 } from "./main.js";
-import { registerGlyph, removeGlyph } from "./font.js";
 import { continueWork } from "./file.js";
 
 const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
@@ -116,24 +115,6 @@ function drawStroke(p, stroke) {
   p.endShape();
 }
 
-function sendLetterToFont(letter) {
-  const strokes = letterStrokes[letter];
-
-  if (strokes.length === 0) {
-    removeGlyph(letter);
-    return;
-  }
-
-  registerGlyph({
-    character: letter,
-    width: CANVAS_WIDTH,
-    height: CANVAS_HEIGHT,
-    baseline: BASELINE_Y,
-    strokeWidth: PEN_SIZE,
-    strokes: strokes,
-  });
-}
-
 async function saveWork() {
   try {
     await continueWork("save", {
@@ -156,9 +137,6 @@ async function loadWork() {
 
     for (const letter of LETTERS) {
       letterStrokes[letter] = saved.data.letterStrokes[letter] || [];
-      if (letterStrokes[letter].length > 0) {
-        sendLetterToFont(letter);
-      }
     }
     currentIndex = saved.data.currentIndex || 0;
     updateScreen();
@@ -182,11 +160,6 @@ function updateScreen() {
   nextButton.textContent = isLast ? "완성하기" : "다음 글자";
 }
 
-async function saveCurrentLetter() {
-  sendLetterToFont(currentLetter());
-  await saveWork();
-}
-
 document.getElementById("btn-undo").addEventListener("click", () => {
   letterStrokes[currentLetter()].pop();
 });
@@ -197,13 +170,13 @@ document.getElementById("btn-clear").addEventListener("click", () => {
 
 prevButton.addEventListener("click", async () => {
   if (currentIndex === 0) return;
-  await saveCurrentLetter();
+  await saveWork();
   currentIndex--;
   updateScreen();
 });
 
 nextButton.addEventListener("click", async () => {
-  await saveCurrentLetter();
+  await saveWork();
 
   if (currentIndex < LETTERS.length - 1) {
     currentIndex++;
@@ -214,12 +187,12 @@ nextButton.addEventListener("click", async () => {
 });
 
 document.getElementById("btn-overview").addEventListener("click", async () => {
-  await saveCurrentLetter();
+  await saveWork();
   location.href = OVERVIEW_PAGE;
 });
 
 document.getElementById("btn-my-fonts").addEventListener("click", async () => {
-  await saveCurrentLetter();
+  await saveWork();
   location.href = MY_FONTS_PAGE;
 });
 
