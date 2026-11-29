@@ -94,7 +94,9 @@ const sketch = (p) => {
   };
 
   p.mouseReleased = () => {
+    if (!currentStroke) return;
     currentStroke = null;
+    saveWork();
   };
 
   function isInsideCanvas() {
@@ -217,6 +219,7 @@ function undo() {
   if (!previous) return;
   letterStrokes[currentLetter()] = previous;
   updateButtons();
+  saveWork();
 }
 
 undoButton.addEventListener("click", undo);
@@ -226,6 +229,7 @@ clearButton.addEventListener("click", () => {
   remember();
   letterStrokes[currentLetter()] = [];
   updateButtons();
+  saveWork();
 });
 
 document.addEventListener("keydown", (event) => {
@@ -253,13 +257,11 @@ nextButton.addEventListener("click", async () => {
   }
 });
 
-document.getElementById("btn-overview").addEventListener("click", async () => {
-  await saveWork();
+document.getElementById("btn-overview").addEventListener("click", () => {
   location.href = OVERVIEW_PAGE;
 });
 
-document.getElementById("btn-my-fonts").addEventListener("click", async () => {
-  await saveWork();
+document.getElementById("btn-my-fonts").addEventListener("click", () => {
   location.href = MY_FONTS_PAGE;
 });
 
