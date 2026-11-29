@@ -6,6 +6,7 @@ const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
 const CANVAS_WIDTH = 1118;
 const CANVAS_HEIGHT = 478;
 const PEN_SIZE = 18;
+const HISTORY_LIMIT = 50;
 
 const GUIDE_LINES = [
   { name: "윗선", y: 62 },
@@ -21,13 +22,21 @@ const MY_FONTS_PAGE = "./file.html";
 let currentIndex = 0;
 let letterStrokes = {};
 let currentStroke = null;
+const history = {};
 
 LETTERS.forEach((letter) => {
   letterStrokes[letter] = [];
+  history[letter] = [];
 });
 
 function currentLetter() {
   return LETTERS[currentIndex];
+}
+
+function remember() {
+  const steps = history[currentLetter()];
+  steps.push([...letterStrokes[currentLetter()]]);
+  if (steps.length > HISTORY_LIMIT) steps.shift();
 }
 
 const sketch = (p) => {
@@ -54,9 +63,11 @@ const sketch = (p) => {
   p.mousePressed = () => {
     if (!isInsideCanvas()) return;
 
+    remember();
     currentStroke = [];
     letterStrokes[currentLetter()].push(currentStroke);
     addPoint(p.mouseX, p.mouseY);
+    updateButtons();
     return false;
   };
 
@@ -149,6 +160,13 @@ const letterText = document.getElementById("current-letter");
 const progressText = document.getElementById("progress");
 const prevButton = document.getElementById("btn-prev");
 const nextButton = document.getElementById("btn-next");
+const undoButton = document.getElementById("btn-undo");
+const clearButton = document.getElementById("btn-clear");
+
+function updateButtons() {
+  undoButton.disabled = history[currentLetter()].length === 0;
+  clearButton.disabled = letterStrokes[currentLetter()].length === 0;
+}
 
 function updateScreen() {
   letterText.textContent = currentLetter();
@@ -158,14 +176,31 @@ function updateScreen() {
 
   const isLast = currentIndex === LETTERS.length - 1;
   nextButton.textContent = isLast ? "완성하기" : "다음 글자";
+
+  updateButtons();
 }
 
-document.getElementById("btn-undo").addEventListener("click", () => {
-  letterStrokes[currentLetter()].pop();
+function undo() {
+  const previous = history[currentLetter()].pop();
+  if (!previous) return;
+  letterStrokes[currentLetter()] = previous;
+  updateButtons();
+}
+
+undoButton.addEventListener("click", undo);
+
+clearButton.addEventListener("click", () => {
+  if (letterStrokes[currentLetter()].length === 0) return;
+  remember();
+  letterStrokes[currentLetter()] = [];
+  updateButtons();
 });
 
-document.getElementById("btn-clear").addEventListener("click", () => {
-  letterStrokes[currentLetter()] = [];
+document.addEventListener("keydown", (event) => {
+  if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.key.toLowerCase() === "z") {
+    event.preventDefault();
+    undo();
+  }
 });
 
 prevButton.addEventListener("click", async () => {
