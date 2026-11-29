@@ -12,6 +12,7 @@ body {
   color: var(--ink);
   background: var(--surface);
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 :focus-visible {
@@ -21,12 +22,13 @@ body {
 
 .page {
   width: min(1120px, calc(100% - 40px));
-  margin: 80px auto;
+  margin-inline: auto;
+  padding-block: 80px;
 }
 
 .wide-page {
   width: min(1312px, calc(100% - clamp(40px, 9vw, 128px)));
-  margin-top: 76px;
+  padding-top: 76px;
 }
 
 .header, .header-buttons, .button-row {
@@ -313,7 +315,7 @@ body {
 .modal-content img { display: block; width: 100%; background: var(--surface); }
 
 @media (max-width: 760px) {
-  .page { margin-top: 36px; }
+  .page { padding-top: 36px; }
   .header, .header-buttons, .draw-page .footer, .footer-left, .footer-right { flex-wrap: wrap; }
   .overview-layout, .letter-layout { grid-template-columns: 1fr; margin-top: 40px; }
   .alphabet-grid { gap: 8px; }
