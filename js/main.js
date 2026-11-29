@@ -5,11 +5,11 @@ import ImageTracer from "https://esm.sh/imagetracerjs@1.2.6";
 // 글리프 및 OTF 폰트 파일 생성
 import * as opentype from "https://esm.sh/opentype.js@1.3.4";
 // 업로드한 손글씨 이미지 OCR
-import { createWorker } from "https://esm.sh/tesseract.js@6.0.1";
+// import { createWorker } from "https://esm.sh/tesseract.js@6.0.1";
 
 export {
   p5,
   ImageTracer,
   opentype,
-  createWorker,
+  // createWorker,
 };

@@ -75,23 +75,12 @@ export const LOWERCASE_LETTERS = Object.freeze(Array.from("abcdefghijklmnopqrstu
 export const ENGLISH_LETTERS = Object.freeze([...UPPERCASE_LETTERS, ...LOWERCASE_LETTERS]);
 
 const glyphStore = new Map();
-let activePreviewFace = null;
-let buildRevision = 0;
 
 const elements = {
   familyName: document.querySelector("#family-name"),
-  styleName: document.querySelector("#style-name"),
-  receivedCount: document.querySelector("#received-count"),
-  missingSummary: document.querySelector("#missing-summary"),
   uppercaseGrid: document.querySelector("#uppercase-grid"),
-  lowercaseGrid: document.querySelector("#lowercase-grid"),
   uppercaseCount: document.querySelector("#uppercase-count"),
-  lowercaseCount: document.querySelector("#lowercase-count"),
-  previewText: document.querySelector("#preview-text"),
-  preview: document.querySelector("#font-preview"),
-  generateFont: document.querySelector("#generate-font"),
   status: document.querySelector("#font-status"),
-  validationList: document.querySelector("#validation-list"),
 };
 
 /* --------------------------------------------------------------------------
@@ -790,22 +779,8 @@ function prepareGlyphRecord(input) {
   };
 }
 
-function removePreviewFace() {
-  if (activePreviewFace && document.fonts?.delete) {
-    document.fonts.delete(activePreviewFace);
-  }
-  activePreviewFace = null;
-  if (elements.preview) elements.preview.style.fontFamily = "";
-}
-
-function invalidateBuild(message = "글자 또는 폰트 정보가 바뀌었습니다. 다시 생성·검증해 주세요.") {
-  buildRevision += 1;
-  removePreviewFace();
-  if (elements.validationList) {
-    elements.validationList.hidden = true;
-    elements.validationList.replaceChildren();
-  }
-  if (message) setStatus(message, "idle");
+function notifyGlyphChange() {
+  setStatus("글자 또는 폰트 정보가 바뀌었습니다. 다시 생성·검증해 주세요.");
 }
 
 /* --------------------------------------------------------------------------
@@ -820,7 +795,6 @@ function invalidateBuild(message = "글자 또는 폰트 정보가 바뀌었습�
 export function registerGlyph(input) {
   const record = prepareGlyphRecord(input);
   glyphStore.set(record.character, record);
-  invalidateBuild(null);
   renderAlphabetStatus();
 
   window.dispatchEvent(new CustomEvent("handdimi:glyph-registered", {
@@ -842,7 +816,6 @@ export function registerGlyphs(inputs, { replace = false } = {}) {
     glyphStore.set(record.character, record);
   }
 
-  invalidateBuild(null);
   renderAlphabetStatus();
   const letters = preparedRecords.map(({ character }) => character);
   window.dispatchEvent(new CustomEvent("handdimi:glyphs-registered", {
@@ -859,7 +832,7 @@ export function removeGlyph(characterValue) {
   const character = assertEnglishLetter(characterValue);
   const removed = glyphStore.delete(character);
   if (removed) {
-    invalidateBuild();
+    notifyGlyphChange();
     renderAlphabetStatus();
   }
   return removed;
@@ -867,7 +840,7 @@ export function removeGlyph(characterValue) {
 
 export function clearGlyphs() {
   glyphStore.clear();
-  invalidateBuild();
+  notifyGlyphChange();
   renderAlphabetStatus();
 }
 
@@ -1120,140 +1093,41 @@ export function convertToOtf({
 // 함수 이름을 더 길고 명시적으로 쓰고 싶은 팀원을 위한 동일 함수 별칭이다.
 export const convertGlyphsToOtf = convertToOtf;
 
-async function installPreviewFont(result, expectedRevision) {
-  if (!("FontFace" in window) || !document.fonts) return false;
-
-  removePreviewFace();
-  const previewFamily = `HANDDIMI_PREVIEW_${Date.now()}`;
-  const fontFace = new FontFace(previewFamily, result.buffer.slice(0), {
-    style: "normal",
-    weight: "400",
-  });
-  const loadedFace = await fontFace.load();
-  if (buildRevision !== expectedRevision) {
-    throw new Error("생성 중 글자나 폰트 정보가 바뀌었습니다. 다시 생성해 주세요.");
-  }
-  document.fonts.add(loadedFace);
-  activePreviewFace = loadedFace;
-  if (elements.preview) elements.preview.style.fontFamily = `"${previewFamily}", sans-serif`;
-  return true;
-}
-
 function setStatus(message, state = "idle") {
   if (!elements.status) return;
   elements.status.textContent = message;
   elements.status.dataset.state = state;
 }
 
-function ensureAlphabetCells(container, letters) {
-  if (!container || container.childElementCount === letters.length) return;
-  container.replaceChildren();
-  for (const letter of letters) {
-    const cell = document.createElement("span");
-    cell.className = "letter-cell";
-    cell.setAttribute("role", "listitem");
-    cell.dataset.letter = letter;
-    cell.textContent = letter;
-    container.append(cell);
-  }
-}
-
-/** A-Z/a-z 52칸에 현재 전달받은 글자를 표시한다. */
 function renderAlphabetStatus() {
-  ensureAlphabetCells(elements.uppercaseGrid, UPPERCASE_LETTERS);
-  ensureAlphabetCells(elements.lowercaseGrid, LOWERCASE_LETTERS);
-
-  const readyLetters = new Set(glyphStore.keys());
-  const missingLetters = ENGLISH_LETTERS.filter((letter) => !readyLetters.has(letter));
-  const uppercaseReady = UPPERCASE_LETTERS.filter((letter) => readyLetters.has(letter)).length;
-  const lowercaseReady = LOWERCASE_LETTERS.filter((letter) => readyLetters.has(letter)).length;
-
-  for (const container of [elements.uppercaseGrid, elements.lowercaseGrid]) {
-    if (!container) continue;
-    for (const cell of container.children) {
-      const isReady = readyLetters.has(cell.dataset.letter);
-      cell.classList.toggle("ready", isReady);
-      cell.setAttribute("aria-label", `${cell.dataset.letter} ${isReady ? "받음" : "대기 중"}`);
+  const { uppercaseGrid, uppercaseCount } = elements;
+  if (uppercaseGrid && uppercaseGrid.childElementCount !== UPPERCASE_LETTERS.length) {
+    uppercaseGrid.replaceChildren();
+    for (const letter of UPPERCASE_LETTERS) {
+      const cell = document.createElement("span");
+      cell.className = "letter-cell";
+      cell.setAttribute("role", "listitem");
+      cell.dataset.letter = letter;
+      cell.textContent = letter;
+      uppercaseGrid.append(cell);
     }
   }
 
-  if (elements.receivedCount) elements.receivedCount.textContent = String(readyLetters.size);
-  if (elements.uppercaseCount) elements.uppercaseCount.textContent = `${uppercaseReady} / 26`;
-  if (elements.lowercaseCount) elements.lowercaseCount.textContent = `${lowercaseReady} / 26`;
-  if (elements.generateFont) elements.generateFont.disabled = readyLetters.size === 0;
-
-  if (elements.missingSummary) {
-    if (readyLetters.size === 0) {
-      elements.missingSummary.textContent = "그리기 화면에서 영문 글자 데이터를 기다리고 있습니다.";
-    } else if (missingLetters.length === 0) {
-      elements.missingSummary.textContent = "영문 대소문자 52자를 모두 받았습니다.";
-    } else {
-      elements.missingSummary.textContent = `${readyLetters.size}자 준비 · ${missingLetters.length}자 대기 중`;
-    }
-  }
-}
-
-function renderValidationReport(result, previewInstalled) {
-  if (!elements.validationList) return;
-  elements.validationList.replaceChildren();
-  const checks = [...result.report.checks];
-  checks.push(previewInstalled
-    ? "브라우저 FontFace 로드 성공"
-    : "FontFace 미지원 환경 — 재파싱 검증 완료");
-
-  for (const check of checks) {
-    const item = document.createElement("li");
-    item.textContent = check;
-    elements.validationList.append(item);
-  }
-  elements.validationList.hidden = false;
-}
-
-async function handleGenerateFont() {
-  const requestedRevision = buildRevision;
-  elements.generateFont.disabled = true;
-  setStatus("ImageData 추출 → SVG 벡터화 → OTF 변환을 진행하고 있습니다…");
-  await new Promise((resolve) => window.setTimeout(resolve, 0));
-
-  try {
-    const result = createAndValidateFont({
-      familyName: elements.familyName?.value ?? DEFAULTS.familyName,
-      styleName: elements.styleName?.value ?? DEFAULTS.styleName,
-    });
-    const previewInstalled = await installPreviewFont(result, requestedRevision);
-    renderValidationReport(result, previewInstalled);
-    setStatus(
-      `OTF ArrayBuffer 변환 완료 · ${result.report.mappedCharacterCount}자 · ${(result.report.byteLength / 1024).toFixed(1)}KB`,
-      "success",
-    );
-  } catch (error) {
-    removePreviewFace();
-    setStatus(error.message, "error");
-    console.error(error);
-  } finally {
-    elements.generateFont.disabled = glyphStore.size === 0;
-  }
-}
-
-/* --------------------------------------------------------------------------
- * 7. font.html 변환 화면 연결
- *
- * 다른 페이지에서 이 파일의 함수를 import할 때 UI 요소가 없어도 순수 변환 API가
- * 동작하도록 모든 DOM 연결은 선택적으로 수행한다.
- * ----------------------------------------------------------------------- */
-
-function bindConverterUi() {
-  elements.previewText?.addEventListener("input", () => {
-    if (elements.preview) elements.preview.textContent = elements.previewText.value || " ";
-  });
-
-  for (const input of [elements.familyName, elements.styleName].filter(Boolean)) {
-    input.addEventListener("input", () => invalidateBuild());
+  let readyCount = 0;
+  for (const letter of UPPERCASE_LETTERS) {
+    if (glyphStore.has(letter)) readyCount++;
   }
 
-  elements.generateFont?.addEventListener("click", handleGenerateFont);
+  for (const cell of uppercaseGrid?.children ?? []) {
+    const letter = cell.dataset.letter;
+    const ready = glyphStore.has(letter);
+    cell.classList.toggle("ready", ready);
+    cell.setAttribute("aria-label", `${letter} ${ready ? "받음" : "대기 중"}`);
+  }
 
-  renderAlphabetStatus();
+  if (uppercaseCount) {
+    uppercaseCount.textContent = `${readyCount} / ${UPPERCASE_LETTERS.length}`;
+  }
 }
 
 // 같은 페이지의 다른 그리기 모듈은 CustomEvent로 완성된 글자 배열을 전달할 수 있다.
@@ -1288,4 +1162,6 @@ const publicApi = Object.freeze({
 window.HANDDIMIFont = publicApi;
 window.HanddimiFont = publicApi;
 
-bindConverterUi();
+// 전체 보기의 대문자 칸은 저장한 획을 불러오기 전에도 표시합니다.
+renderAlphabetStatus();
+elements.familyName?.addEventListener("input", notifyGlyphChange);

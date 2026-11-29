@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="referrer" content="same-origin">
   <title>나의 첫 손글씨 | HANDDIMI</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./css/reset.css">
   <link rel="stylesheet" href="./css/style.css">
 </head>
@@ -17,10 +17,12 @@
         <button class="btn btn-wide" id="btn-overview">전체 보기 →</button>
       </div>
     </header>
+    <script src="./js/draw-page.js"></script>
 
-    <section class="info">
+    <section class="info" data-loading>
       <span class="info-label">지금 그릴 글자</span>
       <span class="current-letter" id="current-letter">A</span>
+      <label class="guide-toggle">가이드<input type="checkbox" id="guide-toggle" checked></label>
       <span class="progress" id="progress">1 / 26</span>
     </section>
 
@@ -38,7 +40,6 @@
     </footer>
   </main>
 
-  <script type="module" src="./js/draw-page.js"></script>
   <script type="module" src="./js/draw.js"></script>
 </body>
 </html>
