@@ -182,7 +182,8 @@ body {
 
 .info-label { margin-right: 36px; font-size: 14px; }
 .current-letter { font-size: 44px; font-weight: 700; }
-.progress { margin-left: auto; margin-right: min(7.5%, 84px); font-size: 20px; }
+.guide-toggle { margin-left: auto; color: var(--muted); font-size: 14px; }
+.progress { margin-left: 28px; font-size: 20px; }
 
 #canvas-box {
   aspect-ratio: 1118 / 420;

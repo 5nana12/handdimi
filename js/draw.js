@@ -50,6 +50,7 @@ function remember() {
 }
 
 let guideLetterSize = 0;
+let showGuideLetter = true;
 
 const sketch = (p) => {
   p.setup = () => {
@@ -129,6 +130,8 @@ function measureGuideLetterSize(p) {
 }
 
 function drawGuideLetter(p) {
+  if (!showGuideLetter) return;
+
   p.noStroke();
   p.fill(...GUIDE_LETTER_COLOR);
   p.textFont(GUIDE_LETTER_FONT);
@@ -186,6 +189,12 @@ const prevButton = document.getElementById("btn-prev");
 const nextButton = document.getElementById("btn-next");
 const undoButton = document.getElementById("btn-undo");
 const clearButton = document.getElementById("btn-clear");
+const guideButton = document.getElementById("btn-guide");
+
+guideButton.addEventListener("click", () => {
+  showGuideLetter = !showGuideLetter;
+  guideButton.textContent = showGuideLetter ? "가이드 끄기" : "가이드 켜기";
+});
 
 function updateButtons() {
   undoButton.disabled = history[currentLetter()].length === 0;
