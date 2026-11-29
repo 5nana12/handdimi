@@ -16,7 +16,7 @@ const GUIDE_LINES = [
 ];
 const BASELINE_Y = 299;
 
-const OVERVIEW_PAGE = "./letter.html";
+const OVERVIEW_PAGE = "./font.html";
 const MY_FONTS_PAGE = "./file.html";
 
 let currentIndex = 0;
