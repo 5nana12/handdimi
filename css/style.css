@@ -363,3 +363,61 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .start-page-reveal { animation: none; }
 }
+
+.template-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 28px;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.template-panel h3 { font-size: 17px; }
+.template-panel p { margin-top: 6px; color: var(--muted); font-size: 14px; }
+.template-panel .button-row,
+#new-font-dialog .button-row,
+#ocr-dialog .button-row { flex-wrap: wrap; }
+#ocr-review { margin: 16px 0 0; min-width: 0; border: 1px solid var(--line); }
+
+.ocr-glyphs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
+  gap: 8px;
+  max-height: 34vh;
+  overflow-y: auto;
+}
+
+.ocr-glyph {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-content: start;
+  gap: 4px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.ocr-glyph canvas { grid-column: 1 / -1; }
+.ocr-glyph canvas { width: 100%; height: 48px; object-fit: contain; }
+
+.template-panel .button-row { margin-top: 0; }
+
+.glyph-filters {
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.glyph-filters .btn { min-height: 40px; padding-inline: 14px; }
+.glyph-filters .btn[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+
+.draw-page .info { flex-wrap: wrap; gap: 12px; }
+
+.library-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px 16px; }
+#continue-drawing-hint { margin-bottom: 12px; color: var(--muted); font-size: 14px; }
+a.letter-cell:hover { background: #f4f4f4; }
+a.letter-cell canvas { pointer-events: none; }
