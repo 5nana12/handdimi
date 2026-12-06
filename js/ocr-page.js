@@ -30,7 +30,7 @@ function clearReview() {
 }
 
 // 칸별 손글씨 미리보기를 표시하고, 체크를 해제해 저장할 글자를 고를 수 있게 했습니다.
-function showReview(glyphs) {
+function showReview(glyphs, previewScannedGlyph) {
   candidates = glyphs.map(glyph => {
     const item = document.createElement("label");
     item.className = "ocr-glyph";
@@ -40,13 +40,10 @@ function showReview(glyphs) {
     checkbox.addEventListener("change", () => setBusy(false));
     const caption = document.createElement("span");
     caption.textContent = glyph.character;
-    const { imageData } = glyph.normalized;
-    const canvas = document.createElement("canvas");
-    canvas.width = imageData.width;
-    canvas.height = imageData.height;
-    canvas.getContext("2d").putImageData(imageData, 0, 0);
-    canvas.setAttribute("aria-hidden", "true");
-    item.append(checkbox, caption, canvas);
+    const preview = document.createElement("img");
+    preview.alt = "";
+    preview.src = `data:image/svg+xml,${encodeURIComponent(previewScannedGlyph(glyph))}`;
+    item.append(checkbox, caption, preview);
     grid.append(item);
     return { glyph, checkbox };
   });
@@ -77,8 +74,8 @@ form.addEventListener("submit", async event => {
   setBusy(true);
   status.textContent = "템플릿에서 글자를 분리하고 있습니다.";
   try {
-    const { scanHandwriting } = await import("./ocr.js");
-    showReview(await scanHandwriting(fileField.files[0]));
+    const { scanHandwriting, previewScannedGlyph } = await import("./ocr.js");
+    showReview(await scanHandwriting(fileField.files[0]), previewScannedGlyph);
   } catch (error) {
     status.textContent = error.message || "파일을 읽지 못했습니다.";
   } finally {

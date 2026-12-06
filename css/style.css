@@ -402,8 +402,7 @@ body {
   cursor: pointer;
 }
 
-.ocr-glyph canvas { grid-column: 1 / -1; }
-.ocr-glyph canvas { width: 100%; height: 48px; object-fit: contain; }
+.ocr-glyph img { grid-column: 1 / -1; width: 100%; height: 48px; object-fit: contain; }
 
 .template-panel .button-row { margin-top: 0; }
 

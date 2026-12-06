@@ -305,9 +305,11 @@ export function extractGlyphImageData(sourceImageData, options = {}) {
   };
 }
 
-function makeTraceOptions() {
+function makeTraceOptions(smooth) {
   return {
     ...TRACE_OPTIONS,
+    // 스캔 윤곽선의 픽셀 단위 계단을 완화합니다.
+    ...(smooth ? { ltres: 1.25, qtres: 2.25 } : {}),
     pal: [
       { r: 0, g: 0, b: 0, a: 255 },
       { r: 255, g: 255, b: 255, a: 255 },
@@ -319,8 +321,8 @@ function makeTraceOptions() {
  * 2. 흑백 ImageData를 ImageTracerJS SVG로 변환
  * ----------------------------------------------------------------------- */
 
-export function traceImageDataToSvg(imageData) {
-  return imageTracer.imagedataToSVG(imageData, makeTraceOptions());
+export function traceImageDataToSvg(imageData, { smooth = false } = {}) {
+  return imageTracer.imagedataToSVG(imageData, makeTraceOptions(smooth));
 }
 
 function parseFillColor(fillValue) {
@@ -942,7 +944,7 @@ function createGlyphFromRecord(record) {
       advanceWidth: glyph.advanceWidth };
   }
 
-  const svg = traceImageDataToSvg(record.normalized.imageData);
+  const svg = traceImageDataToSvg(record.normalized.imageData, { smooth: record.smooth });
   const vector = svgToOpenTypePath(svg, record.normalized);
   const maximumPathX = vector.path.commands.reduce((maximum, command) => {
     const values = [command.x, command.x1, command.x2].filter(Number.isFinite);

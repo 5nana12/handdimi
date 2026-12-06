@@ -1,5 +1,5 @@
 import { DIGITS, ENGLISH_LETTERS, HANDWRITING_CHARACTERS, LEGACY_PUNCTUATION } from "./characters.js";
-import { exportNamedFont, extractGlyphImageData } from "./font.js";
+import { exportNamedFont, extractGlyphImageData, traceImageDataToSvg } from "./font.js";
 import { loadPdfRenderer } from "./main.js";
 
 const pageWidth = 1654;
@@ -172,7 +172,11 @@ function readCell(context, character, left, right, top, bottom, baseline) {
   const normalized = extractGlyphImageData(imageData, {
     baseline: baseline - y, threshold, padding: 8, maximumScale: 7,
   });
-  return [{ character, normalized }];
+  return [{ character, normalized, smooth: true }];
+}
+
+export function previewScannedGlyph(glyph) {
+  return traceImageDataToSvg(glyph.normalized.imageData, { smooth: glyph.smooth });
 }
 
 export async function scanHandwriting(file) {
