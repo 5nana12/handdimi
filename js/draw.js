@@ -1,7 +1,6 @@
 import { p5 } from "./main.js";
-import { continueWork } from "./file.js";
-
-const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+import { continueWork, loadUploadedFont, saveUploadedWork } from "./file.js";
+import { DIGITS, ENGLISH_LETTERS, HANDWRITING_CHARACTERS, LEGACY_PUNCTUATION } from "./characters.js";
 
 const CANVAS_WIDTH = 1118;
 const CANVAS_HEIGHT = 420;
@@ -26,26 +25,37 @@ const GUIDE_LINE_MARGIN = 31;
 const GUIDE_LETTER_COLOR = [0, 0, 0, 10];
 const GUIDE_LETTER_FONT = "Arial";
 
-const OVERVIEW_PAGE = "./font.html";
+// 목록에서 선택한 글자와 업로드 ID를 읽고, 전체 보기에서도 같은 폰트를 열도록 연결합니다.
+const params = new URLSearchParams(location.search);
+const uploadId = params.get("upload");
+const OVERVIEW_PAGE = uploadId ? `./font.html?${new URLSearchParams({ upload: uploadId })}` : "./font.html";
 const MY_FONTS_PAGE = "./file.html";
 
+// 현재 템플릿의 84자를 그릴 수 있게 하고, 이전 저장본의 글자 번호를 해석할 순서를 남겼습니다.
+const letters = HANDWRITING_CHARACTERS;
+const legacyLetters = [...ENGLISH_LETTERS, ...LEGACY_PUNCTUATION, ...DIGITS];
+let uploadedGlyphs = new Map();
+let clearedUploadedLetters = new Set();
+let drawUploadedGlyph;
 let currentIndex = 0;
+let ready = false;
 let letterStrokes = {};
 let currentStroke = null;
 const history = {};
 
-LETTERS.forEach((letter) => {
+letters.forEach((letter) => {
   letterStrokes[letter] = [];
   history[letter] = [];
 });
 
 function currentLetter() {
-  return LETTERS[currentIndex];
+  return letters[currentIndex];
 }
 
 function remember() {
   const steps = history[currentLetter()];
-  steps.push([...letterStrokes[currentLetter()]]);
+  const letter = currentLetter();
+  steps.push({ strokes: [...letterStrokes[letter]], cleared: clearedUploadedLetters.has(letter) });
   if (steps.length > HISTORY_LIMIT) steps.shift();
 }
 
@@ -63,6 +73,11 @@ const sketch = (p) => {
     p.background(255);
     drawGuideLines(p);
     drawGuideLetter(p);
+    const original = visibleUpload();
+    if (original) {
+      drawUploadedGlyph(p.drawingContext, original,
+        { width: CANVAS_WIDTH, baseline: BASELINE_Y, capHeight: BASELINE_Y - CAP_Y });
+    }
 
     p.stroke(34);
     p.strokeWeight(PEN_SIZE);
@@ -133,6 +148,12 @@ function measureGuideLetterSize(p) {
   return sampleSize * (BASELINE_Y - CAP_Y) / capHeight;
 }
 
+// 기본 가이드 글자를 유지하고 업로드한 모양은 그 위에 검은 획으로 표시합니다.
+function visibleUpload() {
+  const letter = currentLetter();
+  return clearedUploadedLetters.has(letter) ? undefined : uploadedGlyphs.get(letter);
+}
+
 function drawGuideLetter(p) {
   p.noStroke();
   p.fill(...GUIDE_LETTER_COLOR);
@@ -155,33 +176,54 @@ function drawStroke(p, stroke) {
   p.endShape();
 }
 
+// 작업 위치를 문자로 저장하고, 업로드에 추가한 획은 해당 업로드 기록에 저장합니다.
 async function saveWork() {
   try {
-    await continueWork("save", {
+    const data = {
       letterStrokes,
-      currentIndex,
+      selectedLetter: currentLetter(),
       width: CANVAS_WIDTH,
       height: CANVAS_HEIGHT,
       baseline: BASELINE_Y,
+      capHeight: BASELINE_Y - CAP_Y,
       strokeWidth: PEN_SIZE,
+    };
+    if (uploadId) await saveUploadedWork(uploadId, {
+      ...data,
+      originalCharacters: [...uploadedGlyphs.keys()],
+      clearedUploadedLetters: [...clearedUploadedLetters],
     });
+    else await continueWork("save", data);
+    document.querySelector("#draw-status").textContent = "";
+    return true;
   } catch (error) {
+    document.querySelector("#draw-status").textContent = "작업을 저장하지 못했습니다. 다시 시도해 주세요.";
     console.error("임시저장 실패:", error);
+    return false;
   }
 }
 
+// 직접 그린 폰트는 기존 임시저장에서, 업로드 폰트는 주소의 ID로 해당 기록에서 불러옵니다.
+// 두 경우 모두 저장된 획을 복원하고, 업로드 폰트에서는 원본 글리프도 함께 불러옵니다.
 async function loadWork() {
-  try {
-    const saved = await continueWork("load");
-    if (!saved || !saved.data || !saved.data.letterStrokes) return;
-
-    for (const letter of LETTERS) {
-      letterStrokes[letter] = saved.data.letterStrokes[letter] || [];
-    }
-    currentIndex = saved.data.currentIndex || 0;
-  } catch (error) {
-    console.error("이어하기 불러오기 실패:", error);
+  const saved = uploadId ? await loadUploadedFont(uploadId) : await continueWork("load");
+  if (uploadId) {
+    if (!saved) throw new Error("업로드한 폰트를 찾지 못했습니다.");
+    const font = await import("./font.js");
+    drawUploadedGlyph = font.drawUploadedGlyph;
+    uploadedGlyphs = font.readUploadedGlyphs(saved.buffer);
+    clearedUploadedLetters = font.getClearedUploadedLetters(saved.data, uploadedGlyphs.keys());
+    document.querySelector(".title").textContent = saved.name;
+    document.title = `${saved.name} | HANDDIMI`;
   }
+  const data = saved?.data;
+  for (const letter of letters) letterStrokes[letter] = data?.letterStrokes?.[letter] ?? [];
+  // 목록에서 누른 글자를 우선 엽니다. 지정된 글자가 없으면 마지막으로 작업한 글자를 엽니다.
+  // 글자 번호만 저장한 이전 작업은 당시 문자 순서로 번호를 해석합니다.
+  const legacyOrder = uploadId ? legacyLetters.filter(letter => !uploadedGlyphs.has(letter)) : legacyLetters;
+  const target = params.get("letter") ?? data?.selectedLetter ?? legacyOrder[data?.currentIndex ?? 0];
+  const requested = letters.indexOf(target);
+  if (requested >= 0) currentIndex = requested;
 }
 
 const letterText = document.getElementById("current-letter");
@@ -191,18 +233,22 @@ const nextButton = document.getElementById("btn-next");
 const undoButton = document.getElementById("btn-undo");
 const clearButton = document.getElementById("btn-clear");
 
+function hasInk() {
+  return Boolean(visibleUpload() || letterStrokes[currentLetter()].length);
+}
+
 function updateButtons() {
   undoButton.disabled = history[currentLetter()].length === 0;
-  clearButton.disabled = letterStrokes[currentLetter()].length === 0;
+  clearButton.disabled = !hasInk();
 }
 
 function updateScreen() {
   letterText.textContent = currentLetter();
-  progressText.textContent = `${currentIndex + 1} / ${LETTERS.length}`;
+  progressText.textContent = `${currentIndex + 1} / ${letters.length}`;
 
   prevButton.disabled = currentIndex === 0;
 
-  const isLast = currentIndex === LETTERS.length - 1;
+  const isLast = currentIndex === letters.length - 1;
   nextButton.textContent = isLast ? "완성하기" : "다음 글자";
 
   updateButtons();
@@ -211,7 +257,10 @@ function updateScreen() {
 function undo() {
   const previous = history[currentLetter()].pop();
   if (!previous) return;
-  letterStrokes[currentLetter()] = previous;
+  const letter = currentLetter();
+  letterStrokes[letter] = previous.strokes;
+  if (previous.cleared) clearedUploadedLetters.add(letter);
+  else clearedUploadedLetters.delete(letter);
   updateButtons();
   saveWork();
 }
@@ -219,8 +268,9 @@ function undo() {
 undoButton.addEventListener("click", undo);
 
 clearButton.addEventListener("click", () => {
-  if (letterStrokes[currentLetter()].length === 0) return;
+  if (!hasInk()) return;
   remember();
+  if (uploadedGlyphs.has(currentLetter())) clearedUploadedLetters.add(currentLetter());
   letterStrokes[currentLetter()] = [];
   updateButtons();
   saveWork();
@@ -233,33 +283,46 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-prevButton.addEventListener("click", async () => {
-  if (currentIndex === 0) return;
-  await saveWork();
-  currentIndex--;
+function goToLetter(index) {
+  currentStroke = null;
+  currentIndex = index;
   updateScreen();
+  return saveWork();
+}
+
+prevButton.addEventListener("click", () => {
+  if (currentIndex > 0) goToLetter(currentIndex - 1);
 });
 
-nextButton.addEventListener("click", async () => {
-  await saveWork();
+// 전체 보기나 폰트 목록으로 이동하기 전에 작업 중인 획을 저장합니다.
+async function openPage(page) {
+  if (ready && await saveWork()) location.href = page;
+}
 
-  if (currentIndex < LETTERS.length - 1) {
-    currentIndex++;
-    updateScreen();
+nextButton.addEventListener("click", () => {
+  if (currentIndex < letters.length - 1) goToLetter(currentIndex + 1);
+  else openPage(OVERVIEW_PAGE);
+});
+
+document.getElementById("btn-overview").addEventListener("click", () => openPage(OVERVIEW_PAGE));
+document.getElementById("btn-my-fonts").addEventListener("click", () => openPage(MY_FONTS_PAGE));
+
+try {
+  await loadWork();
+  if (!letters.length) {
+    location.replace(OVERVIEW_PAGE);
   } else {
-    location.href = OVERVIEW_PAGE;
+    updateScreen();
+    ready = true;
+    document.querySelector(".info").removeAttribute("data-loading");
+    new p5(sketch);
   }
-});
-
-document.getElementById("btn-overview").addEventListener("click", () => {
-  location.href = OVERVIEW_PAGE;
-});
-
-document.getElementById("btn-my-fonts").addEventListener("click", () => {
-  location.href = MY_FONTS_PAGE;
-});
-
-await loadWork();
-updateScreen();
-document.querySelector(".info").removeAttribute("data-loading");
-new p5(sketch);
+} catch (error) {
+  // 불러오기에 실패하면 화면에 오류를 표시하고, 빈 캔버스가 기존 작업을 덮어쓰지 않도록
+  // 그리기 화면을 시작하지 않습니다. 전체 보기와 폰트 목록으로는 돌아갈 수 있습니다.
+  document.querySelector("#draw-status").textContent = "이 폰트의 그리기 작업을 열지 못했습니다.";
+  document.querySelector("footer").hidden = true;
+  document.getElementById("btn-overview").onclick = () => location.href = OVERVIEW_PAGE;
+  document.getElementById("btn-my-fonts").onclick = () => location.href = MY_FONTS_PAGE;
+  console.error(error);
+}

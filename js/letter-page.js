@@ -1,3 +1,4 @@
+import { loadLetterStyles } from "./main.js";
 import { addHandwritingFont, initLetter } from "./letter.js";
 
 const preview = document.querySelector("#preview");
@@ -11,6 +12,8 @@ const previewObserver = new MutationObserver(() => {
 });
 previewObserver.observe(preview, { childList: true });
 
+// 공통 모듈에서 기본 손글씨 폰트 스타일을 불러온 뒤 편지를 초기화합니다.
+await loadLetterStyles();
 initLetter();
 if (new URLSearchParams(location.search).get("font") === "custom") {
   try {

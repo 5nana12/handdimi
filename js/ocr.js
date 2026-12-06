@@ -1,0 +1,186 @@
+import { DIGITS, ENGLISH_LETTERS, HANDWRITING_CHARACTERS, LEGACY_PUNCTUATION } from "./characters.js";
+import { exportNamedFont, extractGlyphImageData } from "./font.js";
+import { loadPdfRenderer } from "./main.js";
+
+const pageWidth = 1654;
+const pageHeight = 2339;
+
+// Pixel coordinates after rendering the full page at pageWidth × pageHeight.
+// 현재 7열 × 12행 양식의 칸 경계와 라벨 위치를 지정했습니다.
+const currentGrid = {
+  characters: HANDWRITING_CHARACTERS,
+  columns: [70, 286, 502, 718, 934, 1150, 1367, 1583],
+  rows: [210, 373, 536, 699, 862, 1025, 1187, 1350, 1512, 1675, 1838, 2001, 2164],
+  labels: [237, 401, 564, 727, 889, 1052, 1214, 1377, 1540, 1703, 1866, 2028],
+  baselineOffset: 35,
+};
+// 이전에 내려받은 8열 템플릿도 읽을 수 있도록 좌표를 보관했습니다.
+const legacyGrid = {
+  characters: [...LEGACY_PUNCTUATION, ...ENGLISH_LETTERS],
+  columns: [70, 259, 448, 637, 826, 1015, 1204, 1393, 1582],
+  rows: [225, 457, 690, 923, 1155, 1388, 1620, 1853, 2086],
+  labels: [261, 493, 726, 958, 1191, 1423, 1656, 1889],
+  baselineOffset: 51,
+};
+const legacyDigits = {
+  characters: DIGITS,
+  columns: [70, 221, 372, 524, 675, 826, 977, 1128, 1280, 1431, 1582],
+  rows: [2086, 2270],
+  labels: [2122],
+  baselineOffset: 40,
+};
+const fileLimit = 20 * 1024 * 1024;
+
+function makeCanvas(width, height) {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  return canvas;
+}
+
+// PDF를 이미지 업로드와 같은 크기의 캔버스로 렌더링합니다.
+async function renderPdf(file, canvas) {
+  const { getDocument, standardFontDataUrl } = await loadPdfRenderer();
+  const task = getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    isEvalSupported: false,
+    standardFontDataUrl,
+  });
+
+  try {
+    const pdf = await task.promise;
+    if (pdf.numPages !== 1) throw new Error("한 페이지 PDF를 선택해 주세요.");
+    const page = await pdf.getPage(1);
+    const natural = page.getViewport({ scale: 1 });
+    assertPageRatio(natural.width, natural.height);
+    const viewport = page.getViewport({ scale: pageHeight / natural.height });
+    await page.render({
+      canvasContext: canvas.getContext("2d"),
+      viewport,
+      transform: [pageWidth / viewport.width, 0, 0, 1, 0, 0],
+      background: "white",
+    }).promise;
+  } finally {
+    await task.destroy();
+  }
+}
+
+function assertPageRatio(width, height) {
+  if (Math.abs(width / height / (pageWidth / pageHeight) - 1) > 0.035) {
+    throw new Error("템플릿 전체를 페이지 가장자리에 맞춰 세로로 스캔해 주세요.");
+  }
+}
+
+async function renderTemplate(file) {
+  if (!file.size || file.size > fileLimit) {
+    throw new Error("비어 있지 않은 20 MB 이하의 파일을 선택해 주세요.");
+  }
+  const canvas = makeCanvas(pageWidth, pageHeight);
+  if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
+    await renderPdf(file, canvas);
+  } else {
+    if (!/\.(png|jpe?g|webp)$/i.test(file.name) &&
+        !/^image\/(png|jpeg|webp)$/.test(file.type)) {
+      throw new Error("PDF, PNG, JPG 또는 WebP 파일을 선택해 주세요.");
+    }
+    const bitmap = await createImageBitmap(file);
+    try {
+      assertPageRatio(bitmap.width, bitmap.height);
+      const context = canvas.getContext("2d");
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, pageWidth, pageHeight);
+      context.drawImage(bitmap, 0, 0, pageWidth, pageHeight);
+    } finally {
+      bitmap.close();
+    }
+  }
+  return canvas.getContext("2d");
+}
+
+function brightness(pixels, offset) {
+  return 0.2126 * pixels[offset] + 0.7152 * pixels[offset + 1] + 0.0722 * pixels[offset + 2];
+}
+
+function matchesGrid(data, { columns, rows, labels }) {
+  const alignedColumns = columns.filter(edge => {
+    let hits = 0;
+    for (let y = 280; y < 2050; y += 17) {
+      for (let x = edge - 5; x <= edge + 5; x += 1) {
+        if (brightness(data, (y * pageWidth + x) * 4) >= 210) continue;
+        hits += 1;
+        break;
+      }
+    }
+    return hits >= 68;
+  });
+  return alignedColumns.length >= columns.length - 2 &&
+    rows.filter(edge => hasHorizontalLine(data, edge)).length >= rows.length - 2 &&
+    labels.filter(edge => hasHorizontalLine(data, edge)).length >= labels.length - 2;
+}
+
+function hasHorizontalLine(data, edge) {
+  let hits = 0;
+  for (let x = 100; x < 1550; x += 17) {
+    for (let y = edge - 5; y <= edge + 5; y += 1) {
+      if (brightness(data, (y * pageWidth + x) * 4) >= 210) continue;
+      hits += 1;
+      break;
+    }
+  }
+  return hits >= 55;
+}
+
+// A칸에 B 모양을 써도 A로 저장되도록 칸 위치로 문자를 배정합니다.
+function readGrid(context, { characters, columns, rows, labels, baselineOffset }) {
+  const columnCount = columns.length - 1;
+  return characters.flatMap((character, index) => {
+    const row = Math.floor(index / columnCount);
+    const column = index % columnCount;
+    const bottom = rows[row + 1];
+    return readCell(context, character, columns[column], columns[column + 1],
+      labels[row], bottom, bottom - baselineOffset);
+  });
+}
+
+// 표의 선 위치로 양식을 구분하고, 이전 버전의 숫자 행도 확인합니다.
+function readCells(context) {
+  const { data } = context.getImageData(0, 0, pageWidth, pageHeight);
+  if (matchesGrid(data, currentGrid)) return readGrid(context, currentGrid);
+  if (!matchesGrid(data, legacyGrid)) {
+    throw new Error("템플릿의 표를 찾지 못했습니다. 페이지 전체가 보이는 PDF 또는 스캔 이미지를 올려 주세요.");
+  }
+
+  const glyphs = readGrid(context, legacyGrid);
+  if (hasHorizontalLine(data, legacyDigits.labels[0]) && hasHorizontalLine(data, legacyDigits.rows[1])) {
+    glyphs.push(...readGrid(context, legacyDigits));
+  }
+  return glyphs;
+}
+
+// 인쇄된 라벨과 테두리를 제외하고 실제 획이 있는 칸만 추출합니다.
+function readCell(context, character, left, right, top, bottom, baseline) {
+  const margin = 7;
+  const y = top + margin;
+  const imageData = context.getImageData(left + margin, y, right - left - 2 * margin, bottom - top - 2 * margin);
+  const threshold = 155;
+  let ink = 0;
+  for (let offset = 0; offset < imageData.data.length; offset += 4) {
+    if (brightness(imageData.data, offset) < threshold) ink += 1;
+  }
+  if (ink < 12) return [];
+
+  const normalized = extractGlyphImageData(imageData, {
+    baseline: baseline - y, threshold, padding: 8, maximumScale: 7,
+  });
+  return [{ character, normalized }];
+}
+
+export async function scanHandwriting(file) {
+  const glyphs = readCells(await renderTemplate(file));
+  if (!glyphs.length) throw new Error("템플릿에서 손글씨를 찾지 못했습니다. 라벨 아래에 검은색으로 써 주세요.");
+  return glyphs;
+}
+
+export function createHandwritingFont(name, glyphs) {
+  return exportNamedFont(name, glyphs);
+}

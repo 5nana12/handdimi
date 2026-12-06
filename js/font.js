@@ -2,6 +2,11 @@ import {
   ImageTracer as ImageTracerModule,
   opentype as opentypeModule,
 } from "./main.js";
+import {
+  ENGLISH_LETTERS, HANDWRITING_CHARACTERS, HANDWRITING_PUNCTUATION, LOWERCASE_LETTERS, UPPERCASE_LETTERS,
+} from "./characters.js";
+
+export { ENGLISH_LETTERS, HANDWRITING_PUNCTUATION, LOWERCASE_LETTERS, UPPERCASE_LETTERS };
 
 /**
  * HANDDIMI 영문 OTF 변환 모듈
@@ -70,16 +75,10 @@ const TRACE_OPTIONS = Object.freeze({
   blurdelta: 20,
 });
 
-export const UPPERCASE_LETTERS = Object.freeze(Array.from("ABCDEFGHIJKLMNOPQRSTUVWXYZ"));
-export const LOWERCASE_LETTERS = Object.freeze(Array.from("abcdefghijklmnopqrstuvwxyz"));
-export const ENGLISH_LETTERS = Object.freeze([...UPPERCASE_LETTERS, ...LOWERCASE_LETTERS]);
-
 const glyphStore = new Map();
 
 const elements = {
   familyName: document.querySelector("#family-name"),
-  uppercaseGrid: document.querySelector("#uppercase-grid"),
-  uppercaseCount: document.querySelector("#uppercase-count"),
   status: document.querySelector("#font-status"),
 };
 
@@ -87,10 +86,12 @@ const elements = {
  * 1. 외부 그리기 데이터를 ImageData로 통일
  * ----------------------------------------------------------------------- */
 
-function assertEnglishLetter(value) {
+// 템플릿의 숫자와 특수기호도 글리프로 등록할 수 있도록 검사 범위를 넓혔습니다.
+function assertSupportedCharacter(value) {
   const character = String(value ?? "").trim();
-  if (!/^[A-Za-z]$/.test(character)) {
-    throw new Error("영문 대문자 A-Z 또는 소문자 a-z 한 글자만 사용할 수 있습니다.");
+  if (!/^[A-Za-z0-9]$/.test(character) &&
+      (character.length !== 1 || !HANDWRITING_PUNCTUATION.includes(character))) {
+    throw new Error("영문, 숫자 또는 템플릿에 있는 문장부호 한 글자를 사용해 주세요.");
   }
   return character;
 }
@@ -123,7 +124,7 @@ function pointFromUnknown(point) {
   return { x: Number(point?.x), y: Number(point?.y) };
 }
 
-function imageDataFromStrokes(strokes, width, height, defaultStrokeWidth = 16) {
+function imageDataFromStrokes(strokes, width, height, defaultStrokeWidth = 16, drawBase) {
   if (!Array.isArray(strokes) || !Number.isFinite(width) || !Number.isFinite(height)) {
     throw new Error("strokes 입력에는 유효한 width와 height가 필요합니다.");
   }
@@ -133,6 +134,7 @@ function imageDataFromStrokes(strokes, width, height, defaultStrokeWidth = 16) {
   canvas.height = Math.max(1, Math.round(height));
   const context = canvas.getContext("2d", { willReadFrequently: true });
 
+  drawBase?.(context);
   context.strokeStyle = "#000";
   context.fillStyle = "#000";
   context.lineCap = "round";
@@ -297,6 +299,7 @@ export function extractGlyphImageData(sourceImageData, options = {}) {
     bounds: { x: minX, y: minY, width: contentWidth, height: contentHeight },
     padding,
     baseline,
+    maximumScale: options.maximumScale,
     sourceWidth: width,
     sourceHeight: height,
   };
@@ -665,7 +668,9 @@ function calculateGlyphTransform(normalized) {
     ? Math.abs(FONT_METRICS.bottomLimit) / bottomDistance
     : Number.POSITIVE_INFINITY;
   const widthScale = FONT_METRICS.maximumInkWidth / normalized.bounds.width;
-  const scale = Math.min(topScale, bottomScale, widthScale);
+  const maximumScale = Number.isFinite(normalized.maximumScale) && normalized.maximumScale > 0
+    ? normalized.maximumScale : Infinity;
+  const scale = Math.min(topScale, bottomScale, widthScale, maximumScale);
 
   if (!Number.isFinite(scale) || scale <= 0) {
     throw new Error("글리프 크기를 폰트 좌표로 정규화하지 못했습니다.");
@@ -723,9 +728,11 @@ function svgToOpenTypePath(svgString, normalized) {
   };
 }
 
+// 숫자와 특수기호에는 유니코드 기반 내부 이름을 부여합니다.
 function glyphNameForCharacter(character) {
-  // 현재 입력은 A-Z/a-z로 제한되므로 PostScript glyph name도 글자 그대로 쓴다.
-  return character;
+  return /^[A-Za-z]$/.test(character)
+    ? character
+    : `uni${character.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`;
 }
 
 function prepareGlyphRecord(input) {
@@ -733,7 +740,7 @@ function prepareGlyphRecord(input) {
     throw new Error("글리프 데이터 객체가 필요합니다.");
   }
 
-  const character = assertEnglishLetter(input.character ?? input.char);
+  const character = assertSupportedCharacter(input.character ?? input.char);
   const normalizedInput = input.normalized;
   const hasValidNormalizedData = isImageDataLike(normalizedInput?.imageData)
     && Number.isFinite(normalizedInput?.bounds?.x)
@@ -766,6 +773,7 @@ function prepareGlyphRecord(input) {
     baseline: input.baseline,
     threshold: input.threshold,
     padding: input.padding,
+    maximumScale: input.maximumScale,
   });
 
   return {
@@ -795,8 +803,6 @@ function notifyGlyphChange() {
 export function registerGlyph(input) {
   const record = prepareGlyphRecord(input);
   glyphStore.set(record.character, record);
-  renderAlphabetStatus();
-
   window.dispatchEvent(new CustomEvent("handdimi:glyph-registered", {
     detail: { character: record.character, unicode: record.unicode },
   }));
@@ -816,7 +822,6 @@ export function registerGlyphs(inputs, { replace = false } = {}) {
     glyphStore.set(record.character, record);
   }
 
-  renderAlphabetStatus();
   const letters = preparedRecords.map(({ character }) => character);
   window.dispatchEvent(new CustomEvent("handdimi:glyphs-registered", {
     detail: {
@@ -829,11 +834,11 @@ export function registerGlyphs(inputs, { replace = false } = {}) {
 }
 
 export function removeGlyph(characterValue) {
-  const character = assertEnglishLetter(characterValue);
+  const character = assertSupportedCharacter(characterValue);
   const removed = glyphStore.delete(character);
   if (removed) {
     notifyGlyphChange();
-    renderAlphabetStatus();
+    window.dispatchEvent(new CustomEvent("handdimi:glyphs-changed"));
   }
   return removed;
 }
@@ -841,7 +846,7 @@ export function removeGlyph(characterValue) {
 export function clearGlyphs() {
   glyphStore.clear();
   notifyGlyphChange();
-  renderAlphabetStatus();
+  window.dispatchEvent(new CustomEvent("handdimi:glyphs-changed"));
 }
 
 /** 외부 코드가 내부 상태를 바꾸지 못하도록 ImageData까지 복사해서 반환한다. */
@@ -883,7 +888,60 @@ function createSpaceGlyph() {
   });
 }
 
+// 저장한 OTF에서 문자 매핑과 원본 윤곽선을 다시 읽습니다.
+export function readUploadedGlyphs(buffer) {
+  const font = opentype.parse(buffer);
+  return new Map(HANDWRITING_CHARACTERS.flatMap(character => {
+    const index = font.charToGlyphIndex(character);
+    return index > 0 ? [[character, font.glyphs.get(index)]] : [];
+  }));
+}
+
+// 저장한 획과 기준선 정보를 OTF 변환용 글리프 데이터로 묶습니다.
+// 캔버스와 OTF에 같은 크기와 위치로 업로드 획을 배치합니다.
+export function drawUploadedGlyph(context, glyph, { width, baseline, capHeight }) {
+  const { x1, x2 } = glyph.getBoundingBox();
+  const scale = capHeight / FONT_METRICS.topLimit;
+  context.save();
+  glyph.draw(context, width / 2 - (x1 + x2) * scale / 2, baseline, FONT_METRICS.unitsPerEm * scale);
+  context.restore();
+}
+
+// 이전 버전에서 다시 그린 글자는 원본을 덮어썼으므로 기존 모양을 유지합니다.
+export function getClearedUploadedLetters(data, originalLetters) {
+  return new Set(data?.clearedUploadedLetters ??
+    [...originalLetters].filter(letter => data?.letterStrokes?.[letter]?.length));
+}
+
+// 추가 획이 있는 경우에만 업로드 획과 합쳐 새 글리프를 만듭니다.
+export function getDrawnGlyphs(data, uploadedGlyphs = new Map()) {
+  return Object.entries(data?.letterStrokes ?? {})
+    .filter(([, strokes]) => strokes.length)
+    .map(([character, strokes]) => {
+      const { width, height, baseline, strokeWidth, capHeight } = data;
+      const original = uploadedGlyphs.get(character);
+      if (original) {
+        const imageData = imageDataFromStrokes(strokes, width, height, strokeWidth,
+          context => drawUploadedGlyph(context, original, data));
+        return { character, imageData, baseline, maximumScale: FONT_METRICS.topLimit / capHeight };
+      }
+      return {
+        character, strokes, width, height, baseline, strokeWidth,
+        maximumScale: /^[A-Z0-9]$/.test(character) ? undefined : FONT_METRICS.topLimit / capHeight,
+      };
+    });
+}
+
 function createGlyphFromRecord(record) {
+  if (record.importedGlyph) {
+    const glyph = record.importedGlyph;
+    const areas = splitContours(glyph.path.commands).map(signedContourArea);
+    const outer = areas.reduce((largest, area) => Math.abs(area) > Math.abs(largest) ? area : largest, 0);
+    const holeCount = areas.filter(area => area * outer < 0).length;
+    return { glyph, contourCount: areas.length, holeCount, commandCount: glyph.path.commands.length,
+      advanceWidth: glyph.advanceWidth };
+  }
+
   const svg = traceImageDataToSvg(record.normalized.imageData);
   const vector = svgToOpenTypePath(svg, record.normalized);
   const maximumPathX = vector.path.commands.reduce((maximum, command) => {
@@ -983,7 +1041,7 @@ function validateFontBuffer(buffer, records, vectorDetails) {
       checks: [
         "OTTO 시그니처 확인",
         ".notdef 및 공백 글리프 확인",
-        `받은 영문 ${records.length}자 Unicode/cmap 매핑 확인`,
+        `받은 문자 ${records.length}자 Unicode/cmap 매핑 확인`,
         `${commandCount}개 Path 명령 보존`,
         `opentype.parse() 재파싱 성공`,
       ],
@@ -1013,11 +1071,16 @@ function recordsFromInput(glyphs) {
  * @returns {{ buffer: ArrayBuffer, font: object, parsedFont: object,
  *   report: object, validated: true }}
  */
+// 업로드 원본과 새 글리프를 합치고, 다시 그린 문자에는 새 획을 적용합니다.
 export function createAndValidateFont(options = {}) {
   const familyName = normalizeFontName(options.familyName, DEFAULTS.familyName);
   const styleName = normalizeFontName(options.styleName, DEFAULTS.styleName);
-  const records = recordsFromInput(options.glyphs)
-    .sort((left, right) => left.unicode - right.unicode);
+  const merged = new Map();
+  for (const [character, importedGlyph] of options.importedGlyphs ?? []) {
+    merged.set(character, { character, unicode: character.codePointAt(0), importedGlyph });
+  }
+  for (const record of recordsFromInput(options.glyphs)) merged.set(record.character, record);
+  const records = [...merged.values()].sort((left, right) => left.unicode - right.unicode);
 
   if (records.length === 0) {
     throw new Error("폰트로 만들 글자가 없습니다.");
@@ -1080,14 +1143,33 @@ export function createAndValidateFont(options = {}) {
  */
 export function convertToOtf({
   glyphs,
+  importedGlyphs,
   familyName = DEFAULTS.familyName,
   styleName = DEFAULTS.styleName,
 } = {}) {
   return createAndValidateFont({
     glyphs,
+    importedGlyphs,
     familyName,
     styleName,
   });
+}
+
+// 입력한 이름으로 파일을 내려받을 수 있게 하고, 필요한 경우 설치용 ASCII 이름을 만듭니다.
+export function exportNamedFont(displayName, glyphs, importedGlyphs) {
+  const normalized = displayName.normalize("NFC");
+  if (/^[A-Za-z0-9][A-Za-z0-9 -]{0,47}$/.test(normalized)) {
+    return convertToOtf({ glyphs, importedGlyphs, familyName: normalized });
+  }
+
+  // opentype.js 1.3.4는 패밀리 이름을 CFF 및 PostScript 이름에도 사용합니다.
+  // 설치용 이름은 ASCII로 만들고, 파일명과 편지 화면에는 입력한 이름을 표시합니다.
+  let hash = 2166136261;
+  for (const character of normalized) {
+    hash = Math.imul(hash ^ character.codePointAt(0), 16777619);
+  }
+  const suffix = (hash >>> 0).toString(16).padStart(8, "0");
+  return convertToOtf({ glyphs, importedGlyphs, familyName: `Handdimi-${suffix}` });
 }
 
 // 함수 이름을 더 길고 명시적으로 쓰고 싶은 팀원을 위한 동일 함수 별칭이다.
@@ -1099,43 +1181,12 @@ function setStatus(message, state = "idle") {
   elements.status.dataset.state = state;
 }
 
-function renderAlphabetStatus() {
-  const { uppercaseGrid, uppercaseCount } = elements;
-  if (uppercaseGrid && uppercaseGrid.childElementCount !== UPPERCASE_LETTERS.length) {
-    uppercaseGrid.replaceChildren();
-    for (const letter of UPPERCASE_LETTERS) {
-      const cell = document.createElement("span");
-      cell.className = "letter-cell";
-      cell.setAttribute("role", "listitem");
-      cell.dataset.letter = letter;
-      cell.textContent = letter;
-      uppercaseGrid.append(cell);
-    }
-  }
-
-  let readyCount = 0;
-  for (const letter of UPPERCASE_LETTERS) {
-    if (glyphStore.has(letter)) readyCount++;
-  }
-
-  for (const cell of uppercaseGrid?.children ?? []) {
-    const letter = cell.dataset.letter;
-    const ready = glyphStore.has(letter);
-    cell.classList.toggle("ready", ready);
-    cell.setAttribute("aria-label", `${letter} ${ready ? "받음" : "대기 중"}`);
-  }
-
-  if (uppercaseCount) {
-    uppercaseCount.textContent = `${readyCount} / ${UPPERCASE_LETTERS.length}`;
-  }
-}
-
 // 같은 페이지의 다른 그리기 모듈은 CustomEvent로 완성된 글자 배열을 전달할 수 있다.
 window.addEventListener("handdimi:glyphs-ready", (event) => {
   try {
     const incoming = event.detail?.glyphs;
     registerGlyphs(incoming, { replace: event.detail?.replace === true });
-    setStatus(`영문 ${incoming.length}자를 그리기 화면에서 전달받았습니다.`, "success");
+    setStatus(`글자 ${incoming.length}자를 그리기 화면에서 전달받았습니다.`, "success");
   } catch (error) {
     setStatus(error.message, "error");
   }
@@ -1162,6 +1213,4 @@ const publicApi = Object.freeze({
 window.HANDDIMIFont = publicApi;
 window.HanddimiFont = publicApi;
 
-// 전체 보기의 대문자 칸은 저장한 획을 불러오기 전에도 표시합니다.
-renderAlphabetStatus();
 elements.familyName?.addEventListener("input", notifyGlyphChange);
