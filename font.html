@@ -12,12 +12,16 @@
   <main class="page wide-page">
     <header class="header">
       <h1 class="title">전체 보기</h1>
-      <a class="btn btn-return" href="./draw.html">그리기로 돌아가기</a>
+      <a class="btn btn-return" id="overview-return" href="./draw.html">그리기로 돌아가기</a>
     </header>
     <div class="overview-layout">
-      <div class="alphabet-grid" id="uppercase-grid" role="list" aria-label="그린 영문 대문자"></div>
+      <section aria-label="글자 목록">
+        <div class="button-row glyph-filters" id="glyph-filters" role="group" aria-label="글자 분류"></div>
+        <p id="continue-drawing-hint">글자 칸을 선택하면 해당 글자를 그릴 수 있습니다.</p>
+        <div class="alphabet-grid" id="glyph-grid" role="list" aria-label="전체목록"></div>
+      </section>
       <section class="export-panel" aria-label="폰트 내보내기">
-        <p class="font-progress" id="uppercase-count">0 / 26</p>
+        <p class="font-progress" id="glyph-count" role="status"></p>
         <label class="field" for="family-name">폰트 이름
           <input id="family-name" value="나의 첫 손글씨" maxlength="80" required>
         </label>
