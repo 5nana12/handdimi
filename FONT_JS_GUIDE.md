@@ -197,7 +197,7 @@ registerGlyph({
 
 가이드라인까지 같은 Canvas에 그리면 가이드라인도 글씨로 인식될 수 있습니다. 가이드라인은 별도 Canvas나 HTML 요소로 표시하거나, 전달하기 전에 글씨만 남겨야 합니다. 투명 배경과 흰색 배경은 모두 사용할 수 있습니다.
 
-템플릿 스캔을 담당하는 `ocr.js`는 `extractGlyphImageData()`로 정규화한 데이터를 `{ character, normalized }` 형태로 전달합니다.
+템플릿 스캔을 담당하는 `ocr.js`는 `extractGlyphImageData()`로 정규화한 데이터를 `{ character, normalized, smooth: true }` 형태로 전달합니다. 칸별 미리보기와 OTF 변환은 같은 벡터화 설정을 사용해 스캔 획 가장자리의 작은 굴곡을 완화합니다.
 
 ## 4. 글자를 등록하는 방법
 
@@ -505,7 +505,7 @@ Canvas가 비어 있거나 글씨 색상이 배경과 구분되지 않는 경우
 | `convertGlyphsToOtf(options)` | `convertToOtf()`와 동일한 별칭 |
 | `createAndValidateFont(options)` | 저수준 변환·검증 함수 |
 | `extractGlyphImageData(imageData, options)` | 글씨 경계 추출과 흑백 정규화 |
-| `traceImageDataToSvg(imageData)` | 정규화된 이미지를 SVG 윤곽선으로 변환 |
+| `traceImageDataToSvg(imageData, { smooth = false } = {})` | 정규화된 이미지를 SVG 윤곽선으로 변환합니다. `smooth: true`이면 스캔 획의 작은 굴곡을 완화합니다. |
 | `parseSvgPathData(pathData)` | SVG 경로를 벡터 명령으로 파싱 |
 
 ES module은 `ENGLISH_LETTERS`, `UPPERCASE_LETTERS`, `LOWERCASE_LETTERS`, `HANDWRITING_PUNCTUATION`도 내보냅니다. 전체 목록인 `HANDWRITING_CHARACTERS`와 숫자 목록인 `DIGITS`는 `characters.js`에서 가져옵니다.
