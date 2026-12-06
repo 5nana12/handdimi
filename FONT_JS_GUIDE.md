@@ -18,7 +18,7 @@
 5. 실제 OTF `ArrayBuffer`를 생성합니다.
 6. 생성한 버퍼를 다시 열어 글리프와 Unicode 매핑을 검증합니다.
 
-영문 대문자 `A-Z`와 소문자 `a-z`만 받을 수 있습니다. 52자를 전부 작성할 필요는 없고, **한 글자 이상만 있으면 작성된 글자만 OTF로 변환**됩니다.
+입력으로 영문 대문자 `A-Z`, 소문자 `a-z`, 숫자 `0-9`, [템플릿에 정의된 문장부호](./js/characters.js) 22종을 지원합니다. **84자 중 한 글자만 있어도 OTF를 생성**할 수 있습니다. 출력에는 기본 `.notdef`와 공백 글리프가 함께 들어갑니다.
 
 ## 2. 현재 모듈 연결 구조
 
@@ -29,14 +29,8 @@
 import p5 from "https://esm.sh/p5@1.11.3";
 import ImageTracer from "https://esm.sh/imagetracerjs@1.2.6";
 import * as opentype from "https://esm.sh/opentype.js@1.3.4";
-import { createWorker } from "https://esm.sh/tesseract.js@6.0.1";
 
-export {
-  p5,
-  ImageTracer,
-  opentype,
-  createWorker,
-};
+export { p5, ImageTracer, opentype };
 ```
 
 `font.js`는 CDN을 다시 호출하지 않고 `main.js`가 export한 ImageTracerJS와 opentype.js를 가져옵니다.
@@ -49,11 +43,10 @@ import {
 } from "./main.js";
 ```
 
-HTML에서는 import map 없이 두 모듈을 선언합니다.
+`font.html`에서는 화면 진입점인 `font-page.js`를 불러옵니다. 이 모듈이 `font.js`를 import하고, `font.js`가 `main.js`를 가져옵니다.
 
 ```html
-<script type="module" src="./js/main.js"></script>
-<script type="module" src="./js/font.js"></script>
+<script type="module" src="./js/font-page.js"></script>
 ```
 
 `font.js`가 `main.js`를 import하더라도 브라우저의 ES module 캐시 때문에 `main.js`와 CDN 모듈은 다시 실행되지 않습니다. 이 구조에서는 순환 참조를 피하기 위해 `main.js`가 다시 `font.js`를 import하지 않아야 합니다.
@@ -77,6 +70,8 @@ import {
 
 HTML에서 이미 `font.js`를 불러왔더라도 위 import로 중복 실행되지 않습니다.
 
+위 경로는 프로젝트 루트 기준입니다. `js/` 폴더 안의 모듈에서는 `./font.js`를 사용합니다.
+
 ### 전역 객체 방식
 
 `font.html`에서 `font.js`가 로드된 뒤에는 아래 전역 객체도 사용할 수 있습니다.
@@ -86,7 +81,7 @@ window.HANDDIMIFont.registerGlyph(...);
 window.HANDDIMIFont.convertToOtf(...);
 ```
 
-`HanddimiFont`도 같은 객체를 가리키지만, 코드에서는 `HANDDIMIFont` 사용을 권장합니다.
+`HanddimiFont`도 같은 객체를 가리킵니다. 업로드 및 이어 그리기용 함수와 `exportNamedFont()`는 ES module에서 가져옵니다.
 
 ## 3. 글자 그리기 담당자가 넘길 데이터
 
@@ -193,13 +188,16 @@ registerGlyph({
 
 | 속성 | 설명 |
 | --- | --- |
-| `character` 또는 `char` | 필수. `A-Z`, `a-z` 중 정확히 한 글자 |
+| `character` 또는 `char` | 필수. 영문, 숫자 또는 템플릿 문장부호 한 글자 |
 | `baseline` | 원본 Canvas 기준선의 Y 좌표 |
 | `threshold` | 글씨로 판정할 밝기 기준. 일반적으로 기본값 사용 |
+| `maximumScale` | 픽셀을 폰트 좌표로 변환할 때 적용하는 배율의 상한. 양의 유한값일 때 적용 |
 | `padding` | 글씨 경계 바깥쪽에 남길 여백 |
 | `advanceWidth` | 글자를 입력한 다음 커서가 이동할 폭. 생략하면 자동 계산 |
 
 가이드라인까지 같은 Canvas에 그리면 가이드라인도 글씨로 인식될 수 있습니다. 가이드라인은 별도 Canvas나 HTML 요소로 표시하거나, 전달하기 전에 글씨만 남겨야 합니다. 투명 배경과 흰색 배경은 모두 사용할 수 있습니다.
+
+템플릿 스캔을 담당하는 `ocr.js`는 `extractGlyphImageData()`로 정규화한 데이터를 `{ character, normalized }` 형태로 전달합니다.
 
 ## 4. 글자를 등록하는 방법
 
@@ -266,7 +264,7 @@ window.dispatchEvent(new CustomEvent("handdimi:glyphs-ready", {
 - `detail.replace: true`: 기존 등록 글자를 모두 지우고 전달한 배열로 교체
 - `detail.replace: false`: 기존 글자를 유지하면서 추가 또는 교체
 
-`font.js`는 한 글자 등록 후 `handdimi:glyph-registered`, 여러 글자 등록 후 `handdimi:glyphs-registered` 이벤트도 발생시킵니다. 상태 표시가 필요한 다른 모듈에서 선택적으로 구독할 수 있습니다.
+`font.js`는 한 글자 등록 후 `handdimi:glyph-registered`, 여러 글자 등록 후 `handdimi:glyphs-registered` 이벤트도 발생시킵니다. 글자 삭제가 성공하거나 전체를 지우면 `handdimi:glyphs-changed` 이벤트가 발생합니다. `font-page.js`는 이 이벤트들을 구독해 글자 목록과 개수를 갱신합니다.
 
 ## 5. OTF로 변환하는 방법
 
@@ -296,6 +294,28 @@ const result = convertToOtf({
 
 이 방식에서 `glyphs` 배열에 같은 글자가 여러 번 들어 있으면 마지막 데이터가 사용됩니다.
 
+### 업로드한 폰트에 이어 그리기
+
+`readUploadedGlyphs(buffer)`는 업로드 프로젝트의 OTF에서 템플릿 문자에 해당하는 글리프를 읽어 `Map`으로 반환합니다. `font-page.js`는 저장된 작업을 불러온 뒤 다음과 같이 원본과 새 획을 합칩니다.
+
+```javascript
+const uploadedGlyphs = readUploadedGlyphs(project.buffer);
+const clearedLetters = getClearedUploadedLetters(project.data, uploadedGlyphs.keys());
+
+for (const character of clearedLetters) {
+  uploadedGlyphs.delete(character);
+}
+
+const glyphs = getDrawnGlyphs(project.data, uploadedGlyphs);
+const result = exportNamedFont(displayName, glyphs, uploadedGlyphs);
+```
+
+- `getClearedUploadedLetters()`는 원본을 지운 문자 집합을 반환합니다. 이전 저장 데이터에 `clearedUploadedLetters`가 없으면, 원본 문자 중 저장된 획이 있는 글자를 덮어쓴 것으로 처리합니다.
+- `getDrawnGlyphs()`는 추가 획이 있는 문자만 변환용 배열에 넣습니다. 원본이 남아 있는 글자는 `drawUploadedGlyph()`로 원본을 Canvas에 그린 뒤 추가 획과 함께 벡터화할 수 있도록 `ImageData`를 만듭니다.
+- `convertToOtf({ glyphs, importedGlyphs })`는 수정하지 않은 원본의 벡터 윤곽선과 글자 폭을 재사용합니다. 같은 문자에 새 데이터가 있으면 새 글리프가 우선합니다. `glyphs`를 생략하면 메모리에 등록한 글자를 사용합니다.
+
+`exportNamedFont(displayName, glyphs, importedGlyphs)`는 표시 이름을 NFC로 정규화한 뒤 OTF 패밀리 이름을 정합니다. 영문자나 숫자로 시작하고 영문자, 숫자, 공백, 하이픈으로만 구성된 1~48자 이름은 그대로 사용합니다. 한글 이름 등 그 외 이름에는 설치용 `Handdimi-<8자리 16진수>` 이름을 생성합니다. 다운로드 파일명과 편지 화면에는 입력한 표시 이름을 사용합니다.
+
 ## 6. 변환 결과
 
 `convertToOtf()`의 주요 반환값은 다음과 같습니다.
@@ -318,17 +338,17 @@ result.report;      // 검증 결과와 글자 수
 
 ```javascript
 console.log(result.report.signature);             // "OTTO"
-console.log(result.report.mappedCharacterCount);  // 변환된 영문 글자 수
+console.log(result.report.mappedCharacterCount);  // 변환된 문자 수 (영문, 숫자, 문장부호 포함)
 console.log(result.report.byteLength);            // OTF 바이트 크기
 console.log(result.report.missingLetters);        // 작성되지 않은 영문 목록
 console.log(result.report.isCompleteAlphabet);    // 52자 완성 여부
 ```
 
-`missingLetters`와 `isCompleteAlphabet`은 상태 표시용 정보입니다. 52자가 완성되지 않아도 변환은 성공합니다.
+`missingLetters`와 `isCompleteAlphabet`은 상태 표시용 정보입니다. 두 필드는 영문 52자만 기준으로 계산합니다. 변환에는 지원 문자 한 글자 이상이 필요합니다.
 
 ## 7. 다운로드 담당자가 변환 결과를 받는 방법
 
-이 문서에서는 다운로드 코드를 만들지 않고, 변환된 데이터를 받는 지점까지만 설명합니다.
+현재 `font-page.js`는 `exportNamedFont()`의 반환값을 `file.js`의 `downloadFont(result, displayName)`에 전달합니다. 편지 쓰기에서는 결과의 `buffer`를 Data URL로 바꿔 표시 이름과 함께 세션에 저장합니다.
 
 ### 방법 A: 반환값을 직접 전달 — 권장
 
@@ -437,7 +457,7 @@ const otfArrayBuffer = convertedFont.buffer;
 
 ## 9. 저장과 새로고침 시 주의점
 
-`registerGlyph()`로 등록한 글자는 현재 페이지의 메모리에만 저장됩니다. 페이지를 새로고침하거나 닫으면 등록 상태가 사라집니다.
+`registerGlyph()`로 등록한 글자는 현재 페이지의 메모리에만 저장됩니다. 페이지를 새로고침하거나 닫으면 등록 상태가 사라집니다. `font-page.js`는 저장된 그리기 기록이나 업로드 프로젝트를 `file.js`를 통해 읽어 화면을 복원합니다.
 
 - 작은 획 좌표 JSON: `sessionStorage` 또는 `localStorage`에 저장 가능
 - `ImageData`, OTF `ArrayBuffer`, Blob 등 큰 바이너리: IndexedDB 권장
@@ -449,15 +469,15 @@ const otfArrayBuffer = convertedFont.buffer;
 
 ### `폰트로 만들 글자가 없습니다.`
 
-등록된 글자가 없고 `convertToOtf()`에도 `glyphs`를 전달하지 않은 경우입니다. 한 글자 이상 등록해야 합니다.
+변환 대상으로 선택된 글자와 `importedGlyphs`에 글자가 하나도 없는 경우입니다. 지원 문자를 한 글자 이상 전달해 주세요.
 
-### `영문 대문자 A-Z 또는 소문자 a-z 한 글자만 사용할 수 있습니다.`
+### `영문, 숫자 또는 템플릿에 있는 문장부호 한 글자를 사용해 주세요.`
 
-`character`에 한글, 숫자, 기호, 빈 문자열 또는 여러 글자를 전달한 경우입니다.
+`character`에 한글, 템플릿에 없는 기호, 빈 문자열 또는 여러 글자를 전달한 경우입니다.
 
 ### `canvas, imageData 또는 strokes 중 하나를 전달해 주세요.`
 
-글자 객체에 실제 그리기 데이터가 없는 경우입니다.
+글자 객체에 실제 그리기 데이터 또는 유효한 `normalized` 데이터가 없는 경우입니다.
 
 ### `글씨 픽셀을 찾지 못했습니다.`
 
@@ -476,10 +496,16 @@ Canvas가 비어 있거나 글씨 색상이 배경과 구분되지 않는 경우
 | `getGlyphs()` | 현재 등록된 글자 배열 가져오기 |
 | `removeGlyph(character)` | 특정 글자 삭제 |
 | `clearGlyphs()` | 등록된 글자 전체 삭제 |
-| `convertToOtf(options)` | 등록 글자 또는 전달한 배열을 실제 OTF로 변환하고 검증 |
+| `convertToOtf(options)` | 등록 글자 또는 전달한 배열을 원본 글리프와 병합해 OTF로 변환하고 검증 |
+| `exportNamedFont(displayName, glyphs, importedGlyphs)` | 표시 이름에 맞는 설치용 이름으로 OTF 생성 |
+| `readUploadedGlyphs(buffer)` | OTF에서 템플릿 문자에 해당하는 원본 글리프 읽기 |
+| `drawUploadedGlyph(context, glyph, metrics)` | 폭, 기준선, 대문자 높이 정보에 맞춰 원본 글리프 그리기 |
+| `getClearedUploadedLetters(data, originalLetters)` | 원본을 지운 문자 집합 확인 |
+| `getDrawnGlyphs(data, uploadedGlyphs)` | 저장된 추가 획을 OTF 변환용 글리프 배열로 변환 |
 | `convertGlyphsToOtf(options)` | `convertToOtf()`와 동일한 별칭 |
 | `createAndValidateFont(options)` | 저수준 변환·검증 함수 |
 | `extractGlyphImageData(imageData, options)` | 글씨 경계 추출과 흑백 정규화 |
 | `traceImageDataToSvg(imageData)` | 정규화된 이미지를 SVG 윤곽선으로 변환 |
+| `parseSvgPathData(pathData)` | SVG 경로를 벡터 명령으로 파싱 |
 
-일반적인 연동에서는 `registerGlyph()`, `registerGlyphs()`, `convertToOtf()` 세 함수만 사용하면 됩니다.
+ES module은 `ENGLISH_LETTERS`, `UPPERCASE_LETTERS`, `LOWERCASE_LETTERS`, `HANDWRITING_PUNCTUATION`도 내보냅니다. 전체 목록인 `HANDWRITING_CHARACTERS`와 숫자 목록인 `DIGITS`는 `characters.js`에서 가져옵니다.
