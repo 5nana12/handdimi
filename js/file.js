@@ -80,16 +80,7 @@ export async function continueWork(action = "load", data) {
     throw new Error("저장할 작업 데이터가 없습니다.");
   }
 
-  const db = await new Promise((resolve, reject) => {
-    const request = indexedDB.open("handdimi-file", 1);
-
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore("projects");
-    };
-
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
+  const db = await openFileDatabase();
 
   try {
     return await new Promise((resolve, reject) => {
@@ -123,4 +114,73 @@ export async function continueWork(action = "load", data) {
   } finally {
     db.close();
   }
+}
+
+// 기존 그리기 작업을 보존하면서 업로드 폰트용 IndexedDB 저장소를 추가했습니다.
+async function openFileDatabase() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open("handdimi-file", 2);
+
+    request.onupgradeneeded = event => {
+      if (event.oldVersion < 1) request.result.createObjectStore("projects");
+      request.result.createObjectStore("uploaded-fonts");
+    };
+
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+async function accessUploadedFonts(mode, operation) {
+  const db = await openFileDatabase();
+  try {
+    return await new Promise((resolve, reject) => {
+      const transaction = db.transaction("uploaded-fonts", mode);
+      const result = operation(transaction.objectStore("uploaded-fonts"));
+      transaction.oncomplete = () => resolve(result());
+      transaction.onabort = () => reject(transaction.error ?? new Error("업로드한 폰트 저장소에 접근하지 못했습니다."));
+    });
+  } finally {
+    db.close();
+  }
+}
+
+// 각 업로드에 고유 키를 부여해 목록과 그리기 화면이 같은 폰트를 열 수 있게 했습니다.
+export function saveUploadedFont(font) {
+  return accessUploadedFonts("readwrite", store => {
+    const request = store.add(font, crypto.randomUUID());
+    return () => request.result;
+  });
+}
+
+// 기존 업로드도 열 수 있도록 저장소 키를 목록 데이터에 포함합니다.
+export function listUploadedFonts() {
+  return accessUploadedFonts("readonly", store => {
+    const values = store.getAll();
+    const keys = store.getAllKeys();
+    return () => values.result.map((font, index) => ({ ...font, id: keys.result[index] }));
+  });
+}
+
+
+export function loadUploadedFont(id) {
+  return accessUploadedFonts("readonly", store => {
+    const request = store.get(id);
+    return () => request.result;
+  });
+}
+
+// 원본 OTF를 보존하고, 이어 그린 획은 같은 업로드 기록에 따로 저장합니다.
+export function saveUploadedWork(id, data) {
+  return accessUploadedFonts("readwrite", store => {
+    const request = store.get(id);
+    request.onsuccess = () => {
+      if (!request.result) {
+        store.transaction.abort();
+        return;
+      }
+      store.put({ ...request.result, data, savedAt: Date.now() }, id);
+    };
+    return () => undefined;
+  });
 }

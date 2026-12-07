@@ -4,9 +4,10 @@
  *  - 메인 모듈에서 p5, opentype을 가져와 사용
  *  - 손글씨 담당 파트가 만든 OTF 폰트(opentype.Font / ArrayBuffer / Blob / URL)를
  *    addHandwritingFont()로 받아 편지에 적용
- *  - 편지지(줄노트·무지·격자), 내용 입력(A–Z), 미리보기, 전체 보기, PNG 다운로드
+ *  - 편지지(줄노트·무지·격자), 템플릿 문자 입력, 미리보기, 전체 보기, PNG 다운로드
  * ========================================================= */
 
+import { HANDWRITING_CHARACTERS, HANDWRITING_PUNCTUATION } from "./characters.js";
 import { p5, opentype } from "./main.js"; // ← 메인 모듈 파일명이 다르면 여기만 수정
 
 // ---------- 편지지 규격 (px) ----------
@@ -32,7 +33,8 @@ const COLORS = {
 
 const DOWNLOAD_DENSITY = 2;      // 다운로드 해상도 배율
 const FALLBACK_FAMILY = "Gochi Hand";
-const ALLOWED = /[^A-Z .,!?'\n]/g; // 입력 허용 문자 외 제거
+// 편지 입력 범위를 템플릿의 84자와 공백·줄바꿈으로 맞췄습니다.
+const ALLOWED_CHARACTERS = new Set([...HANDWRITING_CHARACTERS, " ", "\n"]);
 
 // ---------- 폰트 목록 ----------
 // 첫 항목은 손글씨 폰트 자리. 폰트가 들어오기 전에는 대체 폰트로 보여줌
@@ -97,7 +99,8 @@ export async function addHandwritingFont(source, label = "나의 첫 손글씨")
   let missing = [];
   try {
     const parsed = opentype.parse(buffer.slice(0));
-    missing = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"].filter(
+    // 사용자 폰트에 빠진 문자 확인 범위를 소문자와 숫자, 기호까지 넓혔습니다.
+    missing = HANDWRITING_CHARACTERS.filter(
       (ch) => parsed.charToGlyphIndex(ch) === 0
     );
   } catch (err) {
@@ -192,7 +195,13 @@ function bindUI() {
     btn.addEventListener("click", () => setPaper(btn.dataset.paper))
   );
 
-  ui.textarea.addEventListener("input", onTextInput);
+  // 특수기호 안내를 템플릿과 맞추고, 입력기 조합이 끝난 뒤 내용을 검사합니다.
+  const punctuation = document.getElementById("letter-punctuation");
+  if (punctuation) punctuation.textContent = [...HANDWRITING_PUNCTUATION].join(" ");
+  ui.textarea.addEventListener("input", event => {
+    if (!event.isComposing) onTextInput();
+  });
+  ui.textarea.addEventListener("compositionend", onTextInput);
 
   document.getElementById("btn-fullview").addEventListener("click", openFullView);
   document.getElementById("btn-download").addEventListener("click", downloadLetter);
@@ -212,8 +221,10 @@ function renderFontOptions() {
   ui.select.value = state.fontId;
 }
 
+// 입력한 대소문자는 유지하고, 줄바꿈을 통일한 뒤 허용 문자만 남깁니다.
 function sanitize(str) {
-  return str.toUpperCase().replace(ALLOWED, "");
+  return Array.from(str.replace(/\r\n?/g, "\n"))
+    .filter(character => ALLOWED_CHARACTERS.has(character)).join("");
 }
 
 function onTextInput() {
