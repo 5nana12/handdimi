@@ -14,7 +14,7 @@
       <h1 class="title">나의 첫 손글씨</h1>
       <div class="header-buttons">
         <button class="btn btn-wide" id="btn-my-fonts">내 폰트 목록</button>
-        <button class="btn btn-wide" id="btn-overview">전체 보기 →</button>
+        <button class="btn btn-wide" id="btn-overview">전체 보기</button>
       </div>
     </header>
     <script src="./js/draw-page.js"></script>
@@ -22,7 +22,7 @@
     <section class="info" data-loading>
       <span class="info-label">지금 그릴 글자</span>
       <span class="current-letter" id="current-letter">A</span>
-      <span class="progress" id="progress"></span>
+      <span class="progress"><strong id="progress"></strong><span id="progress-total"></span></span>
     </section>
 
     <p id="draw-status" role="status"></p>

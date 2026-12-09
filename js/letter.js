@@ -11,39 +11,37 @@ import { HANDWRITING_CHARACTERS, HANDWRITING_PUNCTUATION } from "./characters.js
 import { p5, opentype } from "./main.js"; // ← 메인 모듈 파일명이 다르면 여기만 수정
 
 // ---------- 편지지 규격 (px) ----------
+// Figma의 다운로드 규격에 맞춰 미리보기와 PNG에 같은 편지지 크기를 적용합니다.
 const PAPER = {
   width: 952,
-  minHeight: 600,
+  minHeight: 643,
   marginX: 40,       // 줄/격자 좌우 여백
   textX: 50,         // 글자 시작 x
   firstLine: 115,    // 첫 줄 y
   lineGap: 46,       // 줄 간격
   gridSize: 23,      // 격자 한 칸 (lineGap의 절반)
   bottomPad: 60,
-  fontSize: 34,
+  fontSize: 32,
   baselineOffset: 8  // 글자를 줄보다 살짝 위로
 };
 
 const COLORS = {
   paper: "#ffffff",
   line: "#dcdcdc",
-  grid: "#e8e8e8",
+  grid: "#e6e6e6",
   ink: "#222222"
 };
 
-const DOWNLOAD_DENSITY = 2;      // 다운로드 해상도 배율
-const FALLBACK_FAMILY = "Gochi Hand";
+// 편지지의 배치는 유지하고, PNG의 글씨와 격자는 3배 해상도로 다시 그립니다.
+const DOWNLOAD_DENSITY = 3;
+// 최종 시안의 편지 미리보기와 동일한 기본 손글씨체를 사용합니다.
+const FALLBACK_FAMILY = "Caveat";
 // 편지 입력 범위를 템플릿의 84자와 공백·줄바꿈으로 맞췄습니다.
 const ALLOWED_CHARACTERS = new Set([...HANDWRITING_CHARACTERS, " ", "\n"]);
 
 // ---------- 폰트 목록 ----------
-// 첫 항목은 손글씨 폰트 자리. 폰트가 들어오기 전에는 대체 폰트로 보여줌
 const FONTS = [
-  { id: "my-hand", label: "나의 첫 손글씨", family: null },
-  { id: "gochi",   label: "Gochi Hand",   family: "Gochi Hand" },
-  { id: "patrick", label: "Patrick Hand", family: "Patrick Hand" },
-  { id: "caveat",  label: "Caveat",       family: "Caveat" },
-  { id: "indie",   label: "Indie Flower", family: "Indie Flower" }
+  { id: "default", label: "기본 폰트", family: FALLBACK_FAMILY },
 ];
 
 const state = {
@@ -116,7 +114,7 @@ export async function addHandwritingFont(source, label = "나의 첫 손글씨")
   await face.load();
   document.fonts.add(face);
 
-  let font = FONTS.find((f) => f.label === label);
+  let font = FONTS.find((f) => f.id !== "default" && f.label === label);
   if (font) {
     if (font.face) document.fonts.delete(font.face); // 이전 버전 폰트 정리
     Object.assign(font, { family, face });
@@ -315,7 +313,11 @@ function makeLayout(g) {
   while (used > 0 && rows[used - 1] === "") used--; // 끝의 빈 줄 제외
 
   const contentBottom = PAPER.firstLine + Math.max(used - 1, 0) * PAPER.lineGap;
-  const height = Math.max(PAPER.minHeight, contentBottom + PAPER.lineGap + PAPER.bottomPad);
+  // 줄 높이 단위로 편지지를 늘려 줄노트와 격자의 간격을 유지합니다.
+  const extraRows = Math.max(0, Math.ceil(
+    (contentBottom + PAPER.lineGap + PAPER.bottomPad - PAPER.minHeight) / PAPER.lineGap
+  ));
+  const height = PAPER.minHeight + extraRows * PAPER.lineGap;
   return { rows, height };
 }
 
@@ -334,18 +336,21 @@ function drawPaper(g, h) {
   g.strokeWeight(1);
 
   if (state.paper === "lined") {
-    const bottom = h - PAPER.bottomPad + PAPER.lineGap / 2;
+    const bottom = Math.max(529, h - PAPER.minHeight + 529);
     g.stroke(COLORS.line);
     for (let y = PAPER.firstLine; y <= bottom; y += PAPER.lineGap) {
       g.line(left, y + 0.5, right, y + 0.5);
     }
   } else if (state.paper === "grid") {
     const s = PAPER.gridSize;
-    const top = PAPER.firstLine % s || s;
-    const bottom = top + Math.floor((h - s - top) / s) * s;
+    // 23px 간격으로 38열과 24행을 만들고, 끝선까지 그려 마지막 칸을 닫습니다.
+    const gridLeft = 39;
+    const gridRight = gridLeft + 38 * s;
+    const top = 46;
+    const bottom = top + (24 + Math.floor((h - PAPER.minHeight) / s)) * s;
     g.stroke(COLORS.grid);
-    for (let y = top; y <= bottom; y += s) g.line(left, y + 0.5, right, y + 0.5);
-    for (let x = left; x <= right + 0.1; x += s) g.line(x + 0.5, top, x + 0.5, bottom);
+    for (let y = top; y <= bottom; y += s) g.line(gridLeft, y + 0.5, gridRight + 1, y + 0.5);
+    for (let x = gridLeft; x <= gridRight; x += s) g.line(x + 0.5, top, x + 0.5, bottom + 1);
   }
   // blank(무지): 선 없음
 }

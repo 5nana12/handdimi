@@ -1,4 +1,4 @@
-import { continueWork, listUploadedFonts } from "./file.js";
+import { continueWork, deleteActiveWork, deleteUploadedFont, listUploadedFonts, updateUploadedFont } from "./file.js";
 import { HANDWRITING_CHARACTERS as letters } from "./characters.js";
 
 const nameKey = "handdimi-active-name";
@@ -18,12 +18,20 @@ async function openProject(project, nextArchive, destination = "./draw.html") {
   if (switching) return;
   switching = true;
   try {
-    if (active) {
-      localStorage.setItem(archiveKey, JSON.stringify([...archive, active]));
+    // 기존 작업을 보관할 공간이 있는지 먼저 확인하고, 작업 저장이 실패하면 목록과 이름을 복원합니다.
+    const previousArchive = localStorage.getItem(archiveKey);
+    const previousName = localStorage.getItem(nameKey);
+    try {
+      localStorage.setItem(archiveKey, JSON.stringify(nextArchive));
+      localStorage.setItem(nameKey, project.name);
+      await continueWork("save", project.data);
+    } catch (error) {
+      if (previousArchive === null) localStorage.removeItem(archiveKey);
+      else localStorage.setItem(archiveKey, previousArchive);
+      if (previousName === null) localStorage.removeItem(nameKey);
+      else localStorage.setItem(nameKey, previousName);
+      throw error;
     }
-    await continueWork("save", project.data);
-    localStorage.setItem(archiveKey, JSON.stringify(nextArchive));
-    localStorage.setItem(nameKey, project.name);
     location.href = destination;
   } catch {
     const error = dialog.open ? document.querySelector("#new-font-status") : status;
@@ -32,57 +40,172 @@ async function openProject(project, nextArchive, destination = "./draw.html") {
   }
 }
 
+// 진행도에는 템플릿에서 가져온 글자와 직접 그린 글자가 모두 포함됩니다.
 function writtenLetters(project) {
-  return letters.filter(letter => project.data?.letterStrokes?.[letter]?.length);
+  const original = project.characters ?? project.data?.originalCharacters ?? [];
+  const cleared = new Set(project.data?.clearedUploadedLetters);
+  return letters.filter(letter => project.data?.letterStrokes?.[letter]?.length ||
+    (original.includes(letter) && !cleared.has(letter)));
 }
 
-// 첫 빈 글자부터 열고, 모두 채웠으면 마지막 글자부터 엽니다.
-function nextLetter(written) {
-  return letters.find(letter => !written.has(letter)) ?? letters.at(-1);
+const projectDialog = document.querySelector("#project-dialog");
+const projectForm = document.querySelector("#project-form");
+const renameField = document.querySelector("#rename-field");
+const renameInput = document.querySelector("#rename-font");
+const confirmButton = document.querySelector("#confirm-project");
+let pendingAction;
+let openMenu;
+
+function promptProjectAction(project, index, action) {
+  const rename = action === "rename";
+  pendingAction = { project, index, rename };
+  document.querySelector("#project-title").textContent = rename ? "이름 바꾸기" : `${project.name}를 삭제할까요?`;
+  document.querySelector("#project-status").textContent = "";
+  renameField.hidden = renameInput.disabled = !rename;
+  renameInput.required = rename;
+  renameInput.value = project.name;
+  confirmButton.textContent = rename ? "저장" : "삭제";
+  projectDialog.showModal();
 }
 
-function makeAction(text, destination, handler) {
-  const action = document.createElement(handler ? "button" : "a");
-  action.className = "text-button";
-  action.textContent = text;
-  if (handler) {
-    action.type = "button";
-    action.addEventListener("click", handler);
-  } else {
-    action.href = destination;
+document.querySelector("#cancel-project").addEventListener("click", () => projectDialog.close());
+projectDialog.addEventListener("cancel", event => {
+  if (switching) event.preventDefault();
+});
+// 같은 확인 창에서 이름 변경과 삭제를 처리하고, 폰트가 저장된 위치에 변경 사항을 반영합니다.
+projectForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (switching) return;
+  const { project, index, rename } = pendingAction;
+  const name = renameInput.value.trim();
+  if (rename && !name) {
+    renameInput.focus();
+    document.querySelector("#project-status").textContent = "폰트 이름을 입력해 주세요.";
+    return;
   }
-  return action;
+  switching = confirmButton.disabled = true;
+  document.querySelector("#cancel-project").disabled = true;
+  try {
+    if (project.id) {
+      if (rename) await updateUploadedFont(project.id, { name });
+      else await deleteUploadedFont(project.id);
+    } else if (index === -1) {
+      if (rename) localStorage.setItem(nameKey, name);
+      else {
+        await deleteActiveWork();
+        localStorage.removeItem(nameKey);
+      }
+    } else {
+      const next = rename ? archive.map((item, i) => i === index ? { ...item, name } : item) :
+        archive.filter((_, i) => i !== index);
+      localStorage.setItem(archiveKey, JSON.stringify(next));
+    }
+    location.reload();
+  } catch {
+    document.querySelector("#project-status").textContent = "변경 사항을 저장하지 못했습니다.";
+    switching = confirmButton.disabled = false;
+    document.querySelector("#cancel-project").disabled = false;
+  }
+});
+
+document.addEventListener("click", event => {
+  if (openMenu && !openMenu.contains(event.target)) openMenu.open = false;
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && openMenu?.open && !projectDialog.open) {
+    openMenu.open = false;
+    openMenu.querySelector("summary").focus();
+  }
+});
+
+function setProgress(cell, count) {
+  const text = document.createElement("span");
+  const completed = document.createElement("strong");
+  completed.textContent = count;
+  text.append(completed, ` / ${letters.length}`);
+  const bar = document.createElement("progress");
+  bar.max = letters.length;
+  bar.value = count;
+  bar.setAttribute("aria-label", "폰트 진행도");
+  const item = document.createElement("div");
+  item.className = "library-progress";
+  item.append(text, bar);
+  cell.replaceChildren(item);
 }
 
-// 직접 그린 폰트 행에 글자 목록과 이어 그리기 버튼을 표시합니다.
 function appendProject(project, index) {
-  const drawn = new Set(writtenLetters(project));
-  const letter = nextLetter(drawn);
   const row = rows.insertRow();
-  row.insertCell().textContent = project.name;
-  row.insertCell().textContent = `${drawn.size} / ${letters.length}`;
+  const link = document.createElement("a");
+  const written = writtenLetters(project);
+  row.insertCell().append(link);
+  const progressCell = row.insertCell();
+  let completed = written.length;
+  if (project.id && !project.characters && !project.data?.originalCharacters) {
+    completed = Math.max(completed, project.glyphCount || 0);
+    import("./font.js").then(({ readUploadedGlyphs, getClearedUploadedLetters }) => {
+      const original = [...readUploadedGlyphs(project.buffer).keys()];
+      const cleared = getClearedUploadedLetters(project.data, original);
+      setProgress(progressCell, new Set([...written, ...original.filter(letter => !cleared.has(letter))]).size);
+    }).catch(() => {
+      status.textContent = "저장된 업로드 폰트의 글자 목록을 읽지 못했습니다.";
+    });
+  }
+  setProgress(progressCell, completed);
   row.insertCell().textContent = new Intl.DateTimeFormat("ko-KR", {
     dateStyle: "medium", timeStyle: "short",
   }).format(project.savedAt);
-  const actions = document.createElement("div");
-  actions.className = "library-actions";
-  const destinations = [
-    ["글자 목록 보기 →", "./font.html"],
-    [`${letter}부터 이어 그리기 →`, `./draw.html?${new URLSearchParams({ letter })}`],
-  ];
-  for (const [text, destination] of destinations) {
-    const activate = index === -1 ? null : () => openProject(project,
-      [...archive.filter((_, i) => i !== index), ...(active ? [active] : [])], destination);
-    actions.append(makeAction(text, destination, activate));
+
+  const destination = project.id ? `./font.html?${new URLSearchParams({ upload: project.id })}` : "./font.html";
+  link.href = destination;
+  link.textContent = project.name;
+  if (!project.id && index !== -1) {
+    link.addEventListener("click", event => {
+      event.preventDefault();
+      openProject(project, [...archive.filter((_, i) => i !== index), ...(active ? [active] : [])], destination);
+    });
   }
-  row.insertCell().append(actions);
+
+  const menu = document.createElement("details");
+  menu.className = "library-menu";
+  const trigger = document.createElement("summary");
+  const icon = document.createElement("img");
+  icon.src = "./assets/img/figma-more.svg";
+  icon.alt = "";
+  trigger.append(icon);
+  trigger.setAttribute("aria-label", `${project.name} 더보기`);
+  const actions = document.createElement("div");
+  actions.className = "library-menu-actions";
+  for (const [action, label] of [["rename", "이름 바꾸기"], ["delete", "삭제"]]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.addEventListener("click", () => {
+      menu.open = false;
+      trigger.focus();
+      promptProjectAction(project, index, action);
+    });
+    actions.append(button);
+  }
+  menu.addEventListener("toggle", () => {
+    if (!menu.open) return;
+    if (openMenu && openMenu !== menu) openMenu.open = false;
+    openMenu = menu;
+  });
+  menu.append(trigger, actions);
+  row.insertCell().append(menu);
 }
 
 window.addEventListener("pageshow", event => {
   if (event.persisted) location.reload();
 });
 
-newButton.addEventListener("click", () => dialog.showModal());
+  // 이전에 취소했던 이름과 오류를 지워, 창을 열 때마다 placeholder만 표시합니다.
+newButton.addEventListener("click", () => {
+  form.reset();
+  nameField.setCustomValidity("");
+  document.querySelector("#new-font-status").textContent = "";
+  dialog.showModal();
+});
 document.querySelector("#cancel-new-font").addEventListener("click", () => dialog.close());
 nameField.addEventListener("input", () => nameField.setCustomValidity(""));
 function getProjectName() {
@@ -103,78 +226,21 @@ form.addEventListener("submit", event => {
     active ? [...archive, active] : archive);
 });
 
-// 새 폰트 만들기에서 템플릿 업로드 창으로 연결합니다.
-document.querySelector("#upload-handwriting").addEventListener("click", async event => {
-  const name = getProjectName();
-  if (!name || !nameField.reportValidity() || switching) return;
-  const button = event.currentTarget;
-  button.disabled = true;
-  try {
-    const { openHandwritingUpload } = await import("./ocr-page.js");
-    if (!dialog.open || switching) return;
-    dialog.close();
-    openHandwritingUpload(name, appendUploadedFont);
-  } catch {
-    document.querySelector("#new-font-status").textContent = "업로드 화면을 열지 못했습니다.";
-  } finally {
-    button.disabled = false;
-  }
-});
-
-// 원본과 추가로 그린 글자를 합쳐 진행도를 표시하고, 해당 업로드로 연결합니다.
-function appendUploadedFont(project) {
-  const row = rows.insertRow(0);
-  row.insertCell().textContent = project.name;
-  const drawn = writtenLetters(project);
-  const cleared = new Set(project.data?.clearedUploadedLetters);
-  const original = project.characters ?? project.data?.originalCharacters;
-  const written = new Set([...(original ?? []).filter(letter => !cleared.has(letter)), ...drawn]);
-  const progress = row.insertCell();
-  progress.textContent = `${Math.max(project.glyphCount, written.size)} / ${letters.length}`;
-  row.insertCell().textContent = new Intl.DateTimeFormat("ko-KR", {
-    dateStyle: "medium", timeStyle: "short",
-  }).format(project.savedAt);
-  const overview = makeAction("글자 목록 보기 →", `./font.html?${new URLSearchParams({ upload: project.id })}`);
-  const actions = document.createElement("div");
-  actions.className = "library-actions";
-  actions.append(overview);
-  row.insertCell().append(actions);
-
-  function addResumeLink() {
-    const letter = nextLetter(written);
-    progress.textContent = `${written.size} / ${letters.length}`;
-    const destination = `./draw.html?${new URLSearchParams({ upload: project.id, letter })}`;
-    actions.append(makeAction(`${letter}부터 이어 그리기 →`, destination));
-  }
-
-  if (original) {
-    addResumeLink();
-  } else {
-    // 이전 업로드에는 문자 목록이 없어 OTF의 문자 매핑에서 복원합니다.
-    import("./font.js").then(({ readUploadedGlyphs }) => {
-      for (const character of readUploadedGlyphs(project.buffer).keys()) {
-        if (!cleared.has(character)) written.add(character);
-      }
-      addResumeLink();
-    }).catch(() => {
-      status.textContent = "저장된 업로드 폰트의 글자 목록을 읽지 못했습니다.";
-    });
-  }
-  document.querySelector("#empty-library").hidden = true;
-  document.querySelector("#font-library").hidden = false;
-}
-
 try {
   const saved = await continueWork("load");
   active = saved && { ...saved, name: localStorage.getItem(nameKey) || "나의 첫 손글씨" };
   archive = JSON.parse(localStorage.getItem(archiveKey) || "[]");
-  if (active) appendProject(active, -1);
-  archive.forEach(appendProject);
-  document.querySelector("#empty-library").hidden = Boolean(rows.rows.length);
-  document.querySelector("#font-library").hidden = !rows.rows.length;
-  newButton.disabled = false;
   const uploadedFonts = await listUploadedFonts();
-  uploadedFonts.sort((a, b) => a.savedAt - b.savedAt).forEach(appendUploadedFont);
+  const projects = [
+    ...(active ? [{ project: active, index: -1 }] : []),
+    ...archive.map((project, index) => ({ project, index })),
+    ...uploadedFonts.map(project => ({ project })),
+  ];
+  projects.sort((left, right) => right.project.savedAt - left.project.savedAt);
+  for (const { project, index } of projects) appendProject(project, index);
+  document.querySelector("#empty-library").hidden = Boolean(rows.rows.length);
+  document.querySelector("#font-library").hidden = false;
+  newButton.disabled = false;
 } catch {
   status.textContent = "저장된 폰트 목록을 불러오지 못했습니다.";
 }

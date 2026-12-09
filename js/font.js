@@ -3,7 +3,7 @@ import {
   opentype as opentypeModule,
 } from "./main.js";
 import {
-  ENGLISH_LETTERS, HANDWRITING_CHARACTERS, HANDWRITING_PUNCTUATION, LOWERCASE_LETTERS, UPPERCASE_LETTERS,
+  ENGLISH_LETTERS, HANDWRITING_CHARACTERS, HANDWRITING_PUNCTUATION, LOWERCASE_LETTERS, UPPERCASE_LETTERS, measureGuideLetter,
 } from "./characters.js";
 
 export { ENGLISH_LETTERS, HANDWRITING_PUNCTUATION, LOWERCASE_LETTERS, UPPERCASE_LETTERS };
@@ -308,8 +308,8 @@ export function extractGlyphImageData(sourceImageData, options = {}) {
 function makeTraceOptions(smooth) {
   return {
     ...TRACE_OPTIONS,
-    // 스캔 윤곽선의 픽셀 단위 계단을 완화합니다.
-    ...(smooth ? { ltres: 1.25, qtres: 2.25 } : {}),
+    // 2배 격자에서 윤곽을 추적한 뒤 SVG 좌표를 원래 크기로 되돌립니다.
+    ...(smooth ? { ltres: 1, qtres: 4, scale: 0.5 } : {}),
     pal: [
       { r: 0, g: 0, b: 0, a: 255 },
       { r: 255, g: 255, b: 255, a: 255 },
@@ -317,12 +317,85 @@ function makeTraceOptions(smooth) {
   };
 }
 
+function smoothScannedMask(imageData) {
+  const { width, height, data } = imageData;
+  const source = document.createElement("canvas");
+  source.width = width;
+  source.height = height;
+  const sourceContext = source.getContext("2d");
+  const softened = new ImageData(new Uint8ClampedArray(data), width, height);
+
+  // 이진화로 생긴 픽셀 계단을 작은 가중 평균으로 완화한 뒤 반 픽셀 간격으로 다시 샘플링합니다.
+  for (let y = 1; y < height - 1; y += 1) {
+    for (let x = 1; x < width - 1; x += 1) {
+      const index = (y * width + x) * 4;
+      const above = index - width * 4;
+      const below = index + width * 4;
+      const value = (4 * data[index] +
+        2 * (data[index - 4] + data[index + 4] + data[above] + data[below]) +
+        data[above - 4] + data[above + 4] + data[below - 4] + data[below + 4]) / 16;
+      softened.data[index] = softened.data[index + 1] = softened.data[index + 2] = value;
+    }
+  }
+  sourceContext.putImageData(softened, 0, 0);
+
+  const enlarged = document.createElement("canvas");
+  enlarged.width = width * 2;
+  enlarged.height = height * 2;
+  const context = enlarged.getContext("2d");
+  context.drawImage(source, 0, 0, enlarged.width, enlarged.height);
+  return context.getImageData(0, 0, enlarged.width, enlarged.height);
+}
+
 /* --------------------------------------------------------------------------
  * 2. 흑백 ImageData를 ImageTracerJS SVG로 변환
  * ----------------------------------------------------------------------- */
 
 export function traceImageDataToSvg(imageData, { smooth = false } = {}) {
-  return imageTracer.imagedataToSVG(imageData, makeTraceOptions(smooth));
+  const mask = smooth ? smoothScannedMask(imageData) : imageData;
+  const svg = imageTracer.imagedataToSVG(mask, makeTraceOptions(smooth));
+  if (!smooth) return svg;
+
+  const documentSvg = new DOMParser().parseFromString(svg, "image/svg+xml");
+  const measurementPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  for (const path of documentSvg.querySelectorAll("path")) {
+    if (!isDarkVisiblePath(path)) {
+      path.remove();
+      continue;
+    }
+
+    // 외곽선과 내부 구멍을 따로 보정해 작은 꺾임을 줄이면서 각각의 방향을 유지합니다.
+    const contours = path.getAttribute("d").match(/M[^M]*/g) ?? [];
+    path.setAttribute("d", contours.map(contour => smoothScannedContour(measurementPath, contour)).join(" "));
+  }
+  return new XMLSerializer().serializeToString(documentSvg.documentElement);
+}
+
+function smoothScannedContour(path, contour) {
+  path.setAttribute("d", contour);
+  const length = path.getTotalLength();
+  if (length < 8) return contour;
+
+  const count = Math.max(12, Math.ceil(length / 1.65));
+  const points = Array.from({ length: count }, (_, index) => path.getPointAtLength(length * index / count));
+  const softened = points.map((point, index) => {
+    const previous = points[(index + count - 1) % count];
+    const next = points[(index + 1) % count];
+    const before = points[(index + count - 2) % count];
+    const after = points[(index + 2) % count];
+    return {
+      x: (before.x + 4 * previous.x + 6 * point.x + 4 * next.x + after.x) / 16,
+      y: (before.y + 4 * previous.y + 6 * point.y + 4 * next.y + after.y) / 16,
+    };
+  });
+
+  // 인접 점의 중간점을 곡선의 접점으로 사용해 윤곽이 각지지 않게 이어집니다.
+  const coordinates = ({ x, y }) => `${x.toFixed(3)} ${y.toFixed(3)}`;
+  const midpoint = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const start = midpoint(softened.at(-1), softened[0]);
+  const curves = softened.map((point, index) =>
+    `Q${coordinates(point)} ${coordinates(midpoint(point, softened[(index + 1) % count]))}`);
+  return `M${coordinates(start)} ${curves.join(" ")} Z`;
 }
 
 function parseFillColor(fillValue) {
@@ -899,13 +972,15 @@ export function readUploadedGlyphs(buffer) {
   }));
 }
 
-// 저장한 획과 기준선 정보를 OTF 변환용 글리프 데이터로 묶습니다.
-// 캔버스와 OTF에 같은 크기와 위치로 업로드 획을 배치합니다.
-export function drawUploadedGlyph(context, glyph, { width, baseline, capHeight }) {
-  const { x1, x2 } = glyph.getBoundingBox();
-  const scale = capHeight / FONT_METRICS.topLimit;
+// 템플릿의 여백 때문에 작아진 글자도 가이드 높이에 맞추고, 가로세로 비율은 유지합니다.
+export function drawUploadedGlyph(context, glyph, { width }, { top, bottom }) {
+  const { x1, x2, y1, y2 } = glyph.getBoundingBox();
+  const scale = Math.min((bottom - top) / Math.max(1, y2 - y1), width / Math.max(1, x2 - x1));
+  if (scale <= 0) return;
+
   context.save();
-  glyph.draw(context, width / 2 - (x1 + x2) * scale / 2, baseline, FONT_METRICS.unitsPerEm * scale);
+  glyph.draw(context, width / 2 - (x1 + x2) * scale / 2, bottom + y1 * scale,
+    FONT_METRICS.unitsPerEm * scale);
   context.restore();
 }
 
@@ -924,7 +999,11 @@ export function getDrawnGlyphs(data, uploadedGlyphs = new Map()) {
       const original = uploadedGlyphs.get(character);
       if (original) {
         const imageData = imageDataFromStrokes(strokes, width, height, strokeWidth,
-          context => drawUploadedGlyph(context, original, data));
+          context => {
+            // 덧그린 획을 내보낼 때도 편집 화면과 같은 위치에 업로드 글자를 합성합니다.
+            const guide = measureGuideLetter(context, character, data);
+            drawUploadedGlyph(context, original, data, guide);
+          });
         return { character, imageData, baseline, maximumScale: FONT_METRICS.topLimit / capHeight };
       }
       return {

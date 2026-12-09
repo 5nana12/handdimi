@@ -1,107 +1,168 @@
-import { saveUploadedFont } from "./file.js";
+import { HANDWRITING_CHARACTERS } from "./characters.js";
 
 const dialog = document.querySelector("#ocr-dialog");
 const form = document.querySelector("#ocr-form");
+const title = document.querySelector("#ocr-title");
+const uploadFields = document.querySelector("#ocr-upload-fields");
 const fileField = document.querySelector("#ocr-file");
+const fileName = document.querySelector("#ocr-file-name");
 const status = document.querySelector("#ocr-status");
 const review = document.querySelector("#ocr-review");
+const filters = document.querySelector("#ocr-filters");
 const grid = document.querySelector("#ocr-glyphs");
+const selection = document.querySelector("#ocr-selection");
 const scanButton = document.querySelector("#scan-handwriting");
 const saveButton = document.querySelector("#save-ocr-font");
 const closeButton = document.querySelector("#cancel-ocr");
-let name;
 let onSave;
+let existing;
 let busy = false;
-let candidates = [];
+let candidates = new Map();
+let selected = new Set();
+let visibleCandidates = [];
 
-// 파일 처리 중 입력을 잠가 중복 분석과 저장을 막습니다.
+// 선택 여부는 탭을 바꿔도 유지하고, 선택 수는 현재 탭의 글자만 집계합니다.
+function updateSelection() {
+  const visibleSelected = visibleCandidates.filter(character => selected.has(character)).length;
+  selection.textContent = `${visibleSelected} / ${visibleCandidates.length}자 선택`;
+  // 분류별 개수는 탭에, 실제로 저장할 총 글자 수는 가져오기 버튼에 표시합니다.
+  saveButton.textContent = selected.size ? `${selected.size}자 가져오기` : "가져오기";
+  saveButton.disabled = busy || !selected.size;
+}
+
 function setBusy(value) {
   busy = value;
   fileField.disabled = scanButton.disabled = closeButton.disabled = value;
-  review.disabled = value;
-  saveButton.disabled = value || !candidates.some(({ checkbox }) => checkbox.checked);
+  review.inert = value;
+  updateSelection();
 }
 
-function clearReview() {
-  candidates = [];
-  grid.replaceChildren();
-  review.hidden = saveButton.hidden = true;
+function showUpload() {
+  candidates.clear();
+  selected.clear();
+  visibleCandidates = [];
   status.textContent = "";
+  fileName.textContent = fileField.files[0]?.name ?? "선택된 파일 없음";
+  title.textContent = "템플릿 올리기";
+  closeButton.textContent = "취소";
+  review.hidden = saveButton.hidden = true;
+  uploadFields.hidden = scanButton.hidden = false;
 }
 
-// 칸별 손글씨 미리보기를 표시하고, 체크를 해제해 저장할 글자를 고를 수 있게 했습니다.
-function showReview(glyphs, previewScannedGlyph) {
-  candidates = glyphs.map(glyph => {
-    const item = document.createElement("label");
+function renderReview(filter) {
+  const existingCount = [...candidates.keys()].filter(character => existing.has(character)).length;
+  const counts = { all: candidates.size, new: candidates.size - existingCount, existing: existingCount };
+  for (const button of filters.children) {
+    const group = button.dataset.filter;
+    button.setAttribute("aria-pressed", String(group === filter));
+    button.querySelector("[data-count]").textContent = counts[group];
+  }
+  const characters = filter === "all" ? HANDWRITING_CHARACTERS :
+    [...candidates.keys()].filter(character => existing.has(character) === (filter === "existing"));
+  visibleCandidates = characters.filter(character => candidates.has(character));
+  grid.replaceChildren(...characters.map(character => {
+    const candidate = candidates.get(character);
+    const item = document.createElement(candidate ? "label" : "div");
     item.className = "ocr-glyph";
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.checked = true;
-    checkbox.addEventListener("change", () => setBusy(false));
     const caption = document.createElement("span");
-    caption.textContent = glyph.character;
-    const preview = document.createElement("img");
-    preview.alt = "";
-    preview.src = `data:image/svg+xml,${encodeURIComponent(previewScannedGlyph(glyph))}`;
-    item.append(checkbox, caption, preview);
-    grid.append(item);
-    return { glyph, checkbox };
-  });
-  review.hidden = saveButton.hidden = false;
-  status.textContent = `템플릿의 칸 라벨에 ${glyphs.length}자를 배정했습니다. 제외할 글자는 체크를 해제해 주세요.`;
+    caption.textContent = character;
+    item.append(caption);
+    if (candidate) {
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = selected.has(character);
+      checkbox.setAttribute("aria-label", `${character} ${existing.has(character) ? "덮어쓰기" : "추가"}`);
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked) selected.add(character);
+        else selected.delete(character);
+        updateSelection();
+      });
+      const preview = document.createElement("img");
+      preview.alt = "";
+      preview.src = candidate.preview;
+      item.append(checkbox, preview);
+    } else if (existing.has(character)) {
+      const preview = existing.get(character);
+      preview.className = "ocr-existing";
+      item.append(preview);
+    }
+    return item;
+  }));
+  if (!characters.length) {
+    const empty = document.createElement("p");
+    empty.className = "ocr-empty";
+    empty.textContent = "이 분류에 가져올 글자가 없어요.";
+    grid.append(empty);
+  }
+  grid.scrollTop = 0;
+  updateSelection();
 }
 
-export function openHandwritingUpload(fontName, handleSave) {
-  name = fontName;
+export function openHandwritingUpload(existingCharacters, handleSave) {
+  existing = existingCharacters;
   onSave = handleSave;
   form.reset();
-  clearReview();
+  showUpload();
   setBusy(false);
   dialog.showModal();
 }
 
-closeButton.addEventListener("click", () => dialog.close());
+filters.addEventListener("click", event => {
+  const button = event.target.closest("[data-filter]");
+  if (button) renderReview(button.dataset.filter);
+});
+closeButton.addEventListener("click", () => {
+  if (review.hidden) dialog.close();
+  else {
+    showUpload();
+    fileField.focus();
+  }
+});
 dialog.addEventListener("cancel", event => {
   if (busy) event.preventDefault();
 });
-fileField.addEventListener("change", clearReview);
+fileField.addEventListener("change", () => {
+  fileName.textContent = fileField.files[0]?.name ?? "선택된 파일 없음";
+  status.textContent = "";
+});
 
-// 작성한 템플릿을 분석한 뒤 저장 전에 칸별 미리보기를 엽니다.
 form.addEventListener("submit", async event => {
   event.preventDefault();
-  if (busy || !fileField.files.length) return;
-  clearReview();
+  if (busy || !review.hidden || !fileField.files.length) return;
   setBusy(true);
   status.textContent = "템플릿에서 글자를 분리하고 있습니다.";
   try {
     const { scanHandwriting, previewScannedGlyph } = await import("./ocr.js");
-    showReview(await scanHandwriting(fileField.files[0]), previewScannedGlyph);
+    for (const glyph of await scanHandwriting(fileField.files[0])) {
+      candidates.set(glyph.character, {
+        glyph,
+        preview: `data:image/svg+xml,${encodeURIComponent(previewScannedGlyph(glyph))}`,
+      });
+    }
+    selected = new Set(candidates.keys());
+    status.textContent = "";
+    title.textContent = "글자 확인하기";
+    closeButton.textContent = "이전";
+    uploadFields.hidden = scanButton.hidden = true;
+    review.hidden = saveButton.hidden = false;
+    renderReview("all");
   } catch (error) {
     status.textContent = error.message || "파일을 읽지 못했습니다.";
   } finally {
     setBusy(false);
+    if (!review.hidden) filters.firstElementChild.focus();
   }
 });
 
-// 선택한 글자를 같은 폰트로 저장하고 목록을 갱신합니다. OTF 다운로드는 글자 목록에서 실행합니다.
 saveButton.addEventListener("click", async () => {
-  if (busy) return;
-  const glyphs = candidates.filter(({ checkbox }) => checkbox.checked).map(({ glyph }) => glyph);
-  if (!glyphs.length) return;
+  if (busy || !selected.size) return;
   setBusy(true);
-  status.textContent = "OTF 폰트를 만들고 있습니다.";
+  status.textContent = "선택한 글자를 저장하고 있습니다.";
   try {
-    const { createHandwritingFont } = await import("./ocr.js");
-    const { buffer } = createHandwritingFont(name, glyphs);
-    const project = {
-      name, buffer, glyphCount: glyphs.length, characters: glyphs.map(({ character }) => character),
-      savedAt: Date.now(),
-    };
-    const id = await saveUploadedFont(project);
-    onSave({ ...project, id });
+    await onSave([...selected].map(character => candidates.get(character).glyph));
     dialog.close();
   } catch (error) {
-    status.textContent = error.message || "폰트 생성 또는 저장에 실패했습니다.";
+    status.textContent = error.message || "글자를 저장하지 못했습니다.";
   } finally {
     setBusy(false);
   }
