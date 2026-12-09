@@ -762,6 +762,12 @@ function calculateGlyphTransform(normalized) {
   };
 }
 
+// 한 템플릿의 글자들은 같은 변환 배율을 사용해 원본의 획 굵기와 크기 비율을 유지합니다.
+export function matchTemplateGlyphScale(glyphs) {
+  const scale = Math.min(...glyphs.map(({ normalized }) => calculateGlyphTransform(normalized).scale));
+  for (const { normalized } of glyphs) normalized.maximumScale = scale;
+}
+
 /* --------------------------------------------------------------------------
  * 4. SVG 좌표를 opentype.Path 좌표로 변환
  *
