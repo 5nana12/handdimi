@@ -308,8 +308,8 @@ export function extractGlyphImageData(sourceImageData, options = {}) {
 function makeTraceOptions(smooth) {
   return {
     ...TRACE_OPTIONS,
-    // 스캔 윤곽선의 픽셀 단위 계단을 완화합니다.
-    ...(smooth ? { ltres: 1.25, qtres: 2.25 } : {}),
+    // 2배 격자에서 윤곽을 추적한 뒤 SVG 좌표를 원래 크기로 되돌립니다.
+    ...(smooth ? { ltres: 1, qtres: 4, scale: 0.5 } : {}),
     pal: [
       { r: 0, g: 0, b: 0, a: 255 },
       { r: 255, g: 255, b: 255, a: 255 },
@@ -317,12 +317,85 @@ function makeTraceOptions(smooth) {
   };
 }
 
+function smoothScannedMask(imageData) {
+  const { width, height, data } = imageData;
+  const source = document.createElement("canvas");
+  source.width = width;
+  source.height = height;
+  const sourceContext = source.getContext("2d");
+  const softened = new ImageData(new Uint8ClampedArray(data), width, height);
+
+  // 이진화로 생긴 픽셀 계단을 작은 가중 평균으로 완화한 뒤 반 픽셀 간격으로 다시 샘플링합니다.
+  for (let y = 1; y < height - 1; y += 1) {
+    for (let x = 1; x < width - 1; x += 1) {
+      const index = (y * width + x) * 4;
+      const above = index - width * 4;
+      const below = index + width * 4;
+      const value = (4 * data[index] +
+        2 * (data[index - 4] + data[index + 4] + data[above] + data[below]) +
+        data[above - 4] + data[above + 4] + data[below - 4] + data[below + 4]) / 16;
+      softened.data[index] = softened.data[index + 1] = softened.data[index + 2] = value;
+    }
+  }
+  sourceContext.putImageData(softened, 0, 0);
+
+  const enlarged = document.createElement("canvas");
+  enlarged.width = width * 2;
+  enlarged.height = height * 2;
+  const context = enlarged.getContext("2d");
+  context.drawImage(source, 0, 0, enlarged.width, enlarged.height);
+  return context.getImageData(0, 0, enlarged.width, enlarged.height);
+}
+
 /* --------------------------------------------------------------------------
  * 2. 흑백 ImageData를 ImageTracerJS SVG로 변환
  * ----------------------------------------------------------------------- */
 
 export function traceImageDataToSvg(imageData, { smooth = false } = {}) {
-  return imageTracer.imagedataToSVG(imageData, makeTraceOptions(smooth));
+  const mask = smooth ? smoothScannedMask(imageData) : imageData;
+  const svg = imageTracer.imagedataToSVG(mask, makeTraceOptions(smooth));
+  if (!smooth) return svg;
+
+  const documentSvg = new DOMParser().parseFromString(svg, "image/svg+xml");
+  const measurementPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  for (const path of documentSvg.querySelectorAll("path")) {
+    if (!isDarkVisiblePath(path)) {
+      path.remove();
+      continue;
+    }
+
+    // 외곽선과 내부 구멍을 따로 보정해 작은 꺾임을 줄이면서 각각의 방향을 유지합니다.
+    const contours = path.getAttribute("d").match(/M[^M]*/g) ?? [];
+    path.setAttribute("d", contours.map(contour => smoothScannedContour(measurementPath, contour)).join(" "));
+  }
+  return new XMLSerializer().serializeToString(documentSvg.documentElement);
+}
+
+function smoothScannedContour(path, contour) {
+  path.setAttribute("d", contour);
+  const length = path.getTotalLength();
+  if (length < 8) return contour;
+
+  const count = Math.max(12, Math.ceil(length / 1.65));
+  const points = Array.from({ length: count }, (_, index) => path.getPointAtLength(length * index / count));
+  const softened = points.map((point, index) => {
+    const previous = points[(index + count - 1) % count];
+    const next = points[(index + 1) % count];
+    const before = points[(index + count - 2) % count];
+    const after = points[(index + 2) % count];
+    return {
+      x: (before.x + 4 * previous.x + 6 * point.x + 4 * next.x + after.x) / 16,
+      y: (before.y + 4 * previous.y + 6 * point.y + 4 * next.y + after.y) / 16,
+    };
+  });
+
+  // 인접 점의 중간점을 곡선의 접점으로 사용해 윤곽이 각지지 않게 이어집니다.
+  const coordinates = ({ x, y }) => `${x.toFixed(3)} ${y.toFixed(3)}`;
+  const midpoint = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const start = midpoint(softened.at(-1), softened[0]);
+  const curves = softened.map((point, index) =>
+    `Q${coordinates(point)} ${coordinates(midpoint(point, softened[(index + 1) % count]))}`);
+  return `M${coordinates(start)} ${curves.join(" ")} Z`;
 }
 
 function parseFillColor(fillValue) {

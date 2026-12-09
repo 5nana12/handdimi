@@ -6,6 +6,7 @@ const grid = document.querySelector("#glyph-grid");
 const filters = document.querySelector("#glyph-filters");
 const count = document.querySelector("#glyph-count");
 const uploadId = new URLSearchParams(location.search).get("upload");
+const smallPunctuation = new Set([...".,:;'\"‘’“”"]);
 let uploadedGlyphs = new Map();
 let data;
 let fontName = "나의 첫 손글씨";
@@ -81,6 +82,8 @@ function renderGlyphs() {
     item.setAttribute("role", "listitem");
     const cell = document.createElement(projectLoaded ? "a" : "span");
     cell.className = "letter-cell";
+    // 마침표나 따옴표의 작은 윤곽이 일반 글자 크기까지 확대되지 않게 합니다.
+    cell.classList.toggle("letter-cell-small-mark", smallPunctuation.has(character));
     cell.dataset.letter = character;
     cell.textContent = character;
     if (projectLoaded) {
