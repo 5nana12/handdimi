@@ -5,6 +5,7 @@ const form = document.querySelector("#ocr-form");
 const title = document.querySelector("#ocr-title");
 const uploadFields = document.querySelector("#ocr-upload-fields");
 const fileField = document.querySelector("#ocr-file");
+const fileName = document.querySelector("#ocr-file-name");
 const status = document.querySelector("#ocr-status");
 const review = document.querySelector("#ocr-review");
 const filters = document.querySelector("#ocr-filters");
@@ -24,6 +25,8 @@ let visibleCandidates = [];
 function updateSelection() {
   const visibleSelected = visibleCandidates.filter(character => selected.has(character)).length;
   selection.textContent = `${visibleSelected} / ${visibleCandidates.length}자 선택`;
+  // 분류별 개수는 탭에, 실제로 저장할 총 글자 수는 가져오기 버튼에 표시합니다.
+  saveButton.textContent = selected.size ? `${selected.size}자 가져오기` : "가져오기";
   saveButton.disabled = busy || !selected.size;
 }
 
@@ -39,6 +42,7 @@ function showUpload() {
   selected.clear();
   visibleCandidates = [];
   status.textContent = "";
+  fileName.textContent = fileField.files[0]?.name ?? "선택된 파일 없음";
   title.textContent = "템플릿 올리기";
   closeButton.textContent = "취소";
   review.hidden = saveButton.hidden = true;
@@ -46,8 +50,12 @@ function showUpload() {
 }
 
 function renderReview(filter) {
+  const existingCount = [...candidates.keys()].filter(character => existing.has(character)).length;
+  const counts = { all: candidates.size, new: candidates.size - existingCount, existing: existingCount };
   for (const button of filters.children) {
-    button.setAttribute("aria-pressed", String(button.dataset.filter === filter));
+    const group = button.dataset.filter;
+    button.setAttribute("aria-pressed", String(group === filter));
+    button.querySelector("[data-count]").textContent = counts[group];
   }
   const characters = filter === "all" ? HANDWRITING_CHARACTERS :
     [...candidates.keys()].filter(character => existing.has(character) === (filter === "existing"));
@@ -113,7 +121,10 @@ closeButton.addEventListener("click", () => {
 dialog.addEventListener("cancel", event => {
   if (busy) event.preventDefault();
 });
-fileField.addEventListener("change", () => { status.textContent = ""; });
+fileField.addEventListener("change", () => {
+  fileName.textContent = fileField.files[0]?.name ?? "선택된 파일 없음";
+  status.textContent = "";
+});
 
 form.addEventListener("submit", async event => {
   event.preventDefault();

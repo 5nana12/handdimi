@@ -19,7 +19,7 @@ export async function loadPdfRenderer() {
 export async function loadLetterStyles() {
   const stylesheet = document.createElement("link");
   stylesheet.rel = "stylesheet";
-  stylesheet.href = "https://fonts.googleapis.com/css2?family=Gochi+Hand&display=swap";
+  stylesheet.href = "https://fonts.googleapis.com/css2?family=Caveat&display=swap";
   await new Promise(resolve => {
     stylesheet.onload = stylesheet.onerror = resolve;
     document.head.append(stylesheet);

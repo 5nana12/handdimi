@@ -21,7 +21,7 @@ const PAPER = {
   lineGap: 46,       // 줄 간격
   gridSize: 23,      // 격자 한 칸 (lineGap의 절반)
   bottomPad: 60,
-  fontSize: 34,
+  fontSize: 32,
   baselineOffset: 8  // 글자를 줄보다 살짝 위로
 };
 
@@ -32,8 +32,10 @@ const COLORS = {
   ink: "#222222"
 };
 
-const DOWNLOAD_DENSITY = 1;      // 다운로드 해상도 배율
-const FALLBACK_FAMILY = "Gochi Hand";
+// 편지지의 배치는 유지하고, PNG의 글씨와 격자는 3배 해상도로 다시 그립니다.
+const DOWNLOAD_DENSITY = 3;
+// 최종 시안의 편지 미리보기와 동일한 기본 손글씨체를 사용합니다.
+const FALLBACK_FAMILY = "Caveat";
 // 편지 입력 범위를 템플릿의 84자와 공백·줄바꿈으로 맞췄습니다.
 const ALLOWED_CHARACTERS = new Set([...HANDWRITING_CHARACTERS, " ", "\n"]);
 

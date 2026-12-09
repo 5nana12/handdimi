@@ -43,8 +43,12 @@
       <h2 id="ocr-title">템플릿 올리기</h2>
       <div id="ocr-upload-fields">
         <label class="field" for="ocr-file">작성한 템플릿
-          <input id="ocr-file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" required aria-describedby="ocr-file-help">
-          <small id="ocr-file-help">한 페이지 PDF 또는 PNG, JPG, WebP 이미지 · 최대 20 MB</small>
+          <span class="file-picker">
+            <span id="ocr-file-name" class="file-picker-name" aria-hidden="true">선택된 파일 없음</span>
+            <span class="file-picker-button" aria-hidden="true">파일 선택</span>
+            <input id="ocr-file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" required aria-describedby="ocr-file-help">
+          </span>
+          <small id="ocr-file-help" class="sr-only">한 페이지 PDF 또는 PNG, JPG, WebP 이미지 · 최대 20 MB</small>
         </label>
         <div class="template-links">
           <p>빈 템플릿</p>
@@ -57,12 +61,12 @@
       <p id="ocr-status" role="status"></p>
       <div id="ocr-review" hidden>
         <div class="button-row glyph-filters" id="ocr-filters" role="group" aria-label="가져올 글자 분류">
-          <button class="btn" type="button" data-filter="all" aria-pressed="true">전체</button>
-          <button class="btn" type="button" data-filter="new" aria-pressed="false">새 글자</button>
-          <button class="btn" type="button" data-filter="existing" aria-pressed="false">이미 있는 글자</button>
+          <button class="btn" type="button" data-filter="all" aria-pressed="true">전체 <span data-count></span></button>
+          <button class="btn" type="button" data-filter="new" aria-pressed="false">새 글자 <span data-count></span></button>
+          <button class="btn" type="button" data-filter="existing" aria-pressed="false">이미 있는 글자 <span data-count></span></button>
         </div>
         <div id="ocr-glyphs" class="ocr-glyphs"></div>
-        <p id="ocr-selection" aria-live="polite"></p>
+        <p class="sr-only" id="ocr-selection" aria-live="polite"></p>
       </div>
       <div class="button-row">
         <button class="btn" id="cancel-ocr" type="button">취소</button>

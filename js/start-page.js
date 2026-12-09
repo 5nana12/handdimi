@@ -2,7 +2,7 @@
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   if (motion.matches) return;
 
-  const faviconUrl = new URL("../favicon.svg", document.currentScript.src);
+  const introUrl = new URL("../assets/img/handdimi-intro.svg", document.currentScript.src);
   document.documentElement.classList.add("has-start-intro");
 
   document.addEventListener("DOMContentLoaded", async () => {
@@ -36,8 +36,8 @@
     intro.hidden = false;
 
     try {
-      const response = await fetch(faviconUrl, { signal: controller.signal });
-      if (!response.ok) throw new Error("Favicon unavailable");
+      const response = await fetch(introUrl, { signal: controller.signal });
+      if (!response.ok) throw new Error("Intro SVG unavailable");
       const markup = await response.text();
       if (finished) return;
 
@@ -45,14 +45,14 @@
       const icon = document.importNode(asset.documentElement, true);
       const trail = icon.querySelector("#curved-trail");
       const pencil = icon.querySelector("#pencil");
-      if (!trail || !pencil) throw new Error("Favicon paths unavailable");
+      if (!trail || !pencil) throw new Error("Intro SVG paths unavailable");
 
       intro.append(icon);
       const length = trail.getTotalLength();
       const tip = trail.getPointAtLength(length);
       trail.style.strokeDasharray = `${length} ${length}`;
 
-      // 파비콘의 연필 끝은 곡선 끝점에 있습니다. 같은 경로를 움직이며 선을 드러냅니다.
+      // SVG의 연필 끝을 곡선을 따라 움직이면서 선을 드러냅니다.
       function draw(progress) {
         const distance = length * progress;
         const point = trail.getPointAtLength(distance);
