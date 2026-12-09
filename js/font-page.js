@@ -102,7 +102,10 @@ write.addEventListener("click", () => {
     reader.addEventListener("load", () => {
       try {
         sessionStorage.setItem("handdimi-letter-font", JSON.stringify({ familyName, url: reader.result }));
-        location.href = "./letter.html?font=custom";
+        // 편지에서 전체 보기로 돌아갈 때 같은 업로드 폰트를 열 수 있도록 ID를 전달합니다.
+        const params = new URLSearchParams({ font: "custom" });
+        if (uploadId) params.set("upload", uploadId);
+        location.href = `./letter.html?${params}`;
       } catch {
         status.textContent = "편지에 사용할 폰트를 저장하지 못했습니다.";
       }

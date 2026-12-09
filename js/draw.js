@@ -1,6 +1,6 @@
 import { p5 } from "./main.js";
 import { continueWork, loadUploadedFont, saveUploadedWork } from "./file.js";
-import { DIGITS, ENGLISH_LETTERS, HANDWRITING_CHARACTERS, LEGACY_PUNCTUATION } from "./characters.js";
+import { DIGITS, ENGLISH_LETTERS, HANDWRITING_CHARACTERS, HANDWRITING_PUNCTUATION, LEGACY_PUNCTUATION, LOWERCASE_LETTERS } from "./characters.js";
 
 const CANVAS_WIDTH = 1118;
 const CANVAS_HEIGHT = 420;
@@ -59,14 +59,14 @@ function remember() {
   if (steps.length > HISTORY_LIMIT) steps.shift();
 }
 
-let guideLetterSize = 0;
+let guideLetterLayouts;
 
 const sketch = (p) => {
   p.setup = () => {
     p.pixelDensity(2);
     const canvas = p.createCanvas(CANVAS_WIDTH, CANVAS_HEIGHT);
     canvas.parent("canvas-box");
-    guideLetterSize = measureGuideLetterSize(p);
+    guideLetterLayouts = measureGuideLetterLayouts(p);
   };
 
   p.draw = () => {
@@ -140,12 +140,31 @@ function drawGuideLines(p) {
   p.drawingContext.setLineDash([]);
 }
 
-function measureGuideLetterSize(p) {
+function measureGuideLetterLayouts(p) {
   const sampleSize = 100;
   p.textFont(GUIDE_LETTER_FONT);
   p.textSize(sampleSize);
-  const capHeight = p.drawingContext.measureText("H").actualBoundingBoxAscent;
-  return sampleSize * (BASELINE_Y - CAP_Y) / capHeight;
+  p.textAlign(p.CENTER, p.BASELINE);
+  const context = p.drawingContext;
+  const capSize = sampleSize * (BASELINE_Y - CAP_Y) / context.measureText("H").actualBoundingBoxAscent;
+  const guideHeight = BASELINE_Y - CAP_Y;
+  return new Map(letters.map(letter => {
+    const isLowercase = LOWERCASE_LETTERS.includes(letter);
+    if (!isLowercase && !HANDWRITING_PUNCTUATION.includes(letter)) {
+      return [letter, { size: capSize, y: BASELINE_Y }];
+    }
+
+    // 소문자는 꼬리까지 포함해 두 실선 사이를 채우고, 특수기호는 넘칠 때만 줄입니다.
+    const { actualBoundingBoxAscent, actualBoundingBoxDescent } = context.measureText(letter);
+    const height = actualBoundingBoxAscent + actualBoundingBoxDescent;
+    const fitScale = guideHeight / Math.max(1, height);
+    const scale = isLowercase ? fitScale : Math.min(capSize / sampleSize, fitScale);
+    const highestY = CAP_Y + actualBoundingBoxAscent * scale;
+    const lowestY = BASELINE_Y - actualBoundingBoxDescent * scale;
+    // 마침표나 따옴표처럼 이미 범위 안에 있는 기호는 평소 기준선 위치를 유지합니다.
+    const y = Math.min(lowestY, Math.max(highestY, BASELINE_Y));
+    return [letter, { size: sampleSize * scale, y }];
+  }));
 }
 
 // 기본 가이드 글자를 유지하고 업로드한 모양은 그 위에 검은 획으로 표시합니다.
@@ -158,9 +177,10 @@ function drawGuideLetter(p) {
   p.noStroke();
   p.fill(...GUIDE_LETTER_COLOR);
   p.textFont(GUIDE_LETTER_FONT);
-  p.textSize(guideLetterSize);
+  const { size, y } = guideLetterLayouts.get(currentLetter());
+  p.textSize(size);
   p.textAlign(p.CENTER, p.BASELINE);
-  p.text(currentLetter(), CANVAS_WIDTH / 2, BASELINE_Y);
+  p.text(currentLetter(), CANVAS_WIDTH / 2, y);
 }
 
 function drawStroke(p, stroke) {
