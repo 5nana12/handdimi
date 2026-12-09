@@ -1,5 +1,5 @@
 import { DIGITS, ENGLISH_LETTERS, HANDWRITING_CHARACTERS, LEGACY_PUNCTUATION } from "./characters.js";
-import { exportNamedFont, extractGlyphImageData, traceImageDataToSvg } from "./font.js";
+import { exportNamedFont, extractGlyphImageData, matchTemplateGlyphScale, traceImageDataToSvg } from "./font.js";
 import { loadPdfRenderer } from "./main.js";
 
 const pageWidth = 1654;
@@ -176,12 +176,19 @@ function readCell(context, character, left, right, top, bottom, baseline) {
 }
 
 export function previewScannedGlyph(glyph) {
-  return traceImageDataToSvg(glyph.normalized.imageData, { smooth: glyph.smooth });
+  const { imageData, baseline, maximumScale } = glyph.normalized;
+  const svg = traceImageDataToSvg(imageData, { smooth: glyph.smooth });
+  // 모든 미리보기에서 같은 크기의 칸과 기준선을 사용합니다.
+  const size = 1000 / maximumScale;
+  const left = (imageData.width - size) / 2;
+  const top = baseline - 0.8 * size;
+  return svg.replace(/viewBox="[^"]*"/, `viewBox="${left} ${top} ${size} ${size}"`);
 }
 
 export async function scanHandwriting(file) {
   const glyphs = readCells(await renderTemplate(file));
   if (!glyphs.length) throw new Error("템플릿에서 손글씨를 찾지 못했습니다. 라벨 아래에 검은색으로 써 주세요.");
+  matchTemplateGlyphScale(glyphs);
   return glyphs;
 }
 

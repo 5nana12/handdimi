@@ -356,7 +356,7 @@ progress::-moz-progress-bar { background: var(--ink); border-radius: 999px; }
   mix-blend-mode: multiply;
 }
 
-.letter-cell-small-mark canvas {
+.letter-cell-small-mark canvas:not(.glyph-preview-at-scale) {
   max-width: 42%;
   max-height: 38%;
 }

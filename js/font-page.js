@@ -59,11 +59,12 @@ function createGlyphPreview(record, original) {
     canvas.height = imageData.height;
     canvas.getContext("2d").putImageData(imageData, 0, 0);
   } else {
-    const { x1, y1, x2, y2 } = original.getBoundingBox();
-    const scale = 100 / Math.max(1, x2 - x1, y2 - y1);
-    canvas.width = Math.ceil((x2 - x1) * scale) + 4;
-    canvas.height = Math.ceil((y2 - y1) * scale) + 4;
-    original.draw(canvas.getContext("2d"), 2 - x1 * scale, 2 + y2 * scale, 1000 * scale);
+    // 글자별로 꽉 채우면 c와 o처럼 키가 작은 글자의 획만 굵어 보입니다.
+    const { x1, x2 } = original.getBoundingBox();
+    const size = 200;
+    canvas.width = canvas.height = size;
+    canvas.classList.add("glyph-preview-at-scale");
+    original.draw(canvas.getContext("2d"), size * (0.5 - (x1 + x2) / 2000), size * 0.8, size);
   }
   canvas.setAttribute("aria-hidden", "true");
   return canvas;
