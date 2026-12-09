@@ -16,3 +16,31 @@ export const CHARACTER_GROUPS = Object.freeze([
 ]);
 // 대문자·소문자·숫자·기호를 현재 템플릿의 칸 순서로 합쳤습니다.
 export const HANDWRITING_CHARACTERS = Object.freeze([...ENGLISH_LETTERS, ...DIGITS, ...HANDWRITING_PUNCTUATION]);
+
+
+// 회색 가이드와 업로드 글자를 같은 글자별 기준으로 배치합니다.
+export const GUIDE_LETTER_FONT = "Arial";
+
+export function measureGuideLetter(context, character, { baseline, capHeight }) {
+  const sampleSize = 100;
+  context.save();
+  context.font = `${sampleSize}px ${GUIDE_LETTER_FONT}`;
+  context.textBaseline = "alphabetic";
+  const capMetrics = context.measureText("H");
+  const metrics = context.measureText(character);
+  context.restore();
+
+  const capTop = baseline - capHeight;
+  const capScale = capHeight / capMetrics.actualBoundingBoxAscent;
+  const isLowercase = LOWERCASE_LETTERS.includes(character);
+  if (!isLowercase && !HANDWRITING_PUNCTUATION.includes(character)) {
+    return { size: sampleSize * capScale, y: baseline, top: capTop, bottom: baseline };
+  }
+
+  // 소문자와 기호는 회색 가이드의 실제 높이와 위치를 사용합니다.
+  const { actualBoundingBoxAscent: ascent, actualBoundingBoxDescent: descent } = metrics;
+  const fitScale = capHeight / Math.max(1, ascent + descent);
+  const scale = isLowercase ? fitScale : Math.min(capScale, fitScale);
+  const y = Math.min(baseline - descent * scale, Math.max(capTop + ascent * scale, baseline));
+  return { size: sampleSize * scale, y, top: y - ascent * scale, bottom: y + descent * scale };
+}

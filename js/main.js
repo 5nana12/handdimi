@@ -15,11 +15,11 @@ export async function loadPdfRenderer() {
   return { getDocument, standardFontDataUrl: `${pdfBase}/standard_fonts/` };
 }
 
-// 편지의 기본 폰트 CDN 주소
+// 편지 드롭다운의 기본 폰트에 사용할 웹 폰트를 불러옵니다.
 export async function loadLetterStyles() {
   const stylesheet = document.createElement("link");
   stylesheet.rel = "stylesheet";
-  stylesheet.href = "https://fonts.googleapis.com/css2?family=Caveat&family=Gochi+Hand&family=Indie+Flower&family=Patrick+Hand&display=swap";
+  stylesheet.href = "https://fonts.googleapis.com/css2?family=Gochi+Hand&display=swap";
   await new Promise(resolve => {
     stylesheet.onload = stylesheet.onerror = resolve;
     document.head.append(stylesheet);

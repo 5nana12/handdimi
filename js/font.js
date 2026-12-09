@@ -3,7 +3,7 @@ import {
   opentype as opentypeModule,
 } from "./main.js";
 import {
-  ENGLISH_LETTERS, HANDWRITING_CHARACTERS, HANDWRITING_PUNCTUATION, LOWERCASE_LETTERS, UPPERCASE_LETTERS,
+  ENGLISH_LETTERS, HANDWRITING_CHARACTERS, HANDWRITING_PUNCTUATION, LOWERCASE_LETTERS, UPPERCASE_LETTERS, measureGuideLetter,
 } from "./characters.js";
 
 export { ENGLISH_LETTERS, HANDWRITING_PUNCTUATION, LOWERCASE_LETTERS, UPPERCASE_LETTERS };
@@ -899,13 +899,15 @@ export function readUploadedGlyphs(buffer) {
   }));
 }
 
-// 저장한 획과 기준선 정보를 OTF 변환용 글리프 데이터로 묶습니다.
-// 캔버스와 OTF에 같은 크기와 위치로 업로드 획을 배치합니다.
-export function drawUploadedGlyph(context, glyph, { width, baseline, capHeight }) {
-  const { x1, x2 } = glyph.getBoundingBox();
-  const scale = capHeight / FONT_METRICS.topLimit;
+// 템플릿의 여백 때문에 작아진 글자도 가이드 높이에 맞추고, 가로세로 비율은 유지합니다.
+export function drawUploadedGlyph(context, glyph, { width }, { top, bottom }) {
+  const { x1, x2, y1, y2 } = glyph.getBoundingBox();
+  const scale = Math.min((bottom - top) / Math.max(1, y2 - y1), width / Math.max(1, x2 - x1));
+  if (scale <= 0) return;
+
   context.save();
-  glyph.draw(context, width / 2 - (x1 + x2) * scale / 2, baseline, FONT_METRICS.unitsPerEm * scale);
+  glyph.draw(context, width / 2 - (x1 + x2) * scale / 2, bottom + y1 * scale,
+    FONT_METRICS.unitsPerEm * scale);
   context.restore();
 }
 
@@ -924,7 +926,11 @@ export function getDrawnGlyphs(data, uploadedGlyphs = new Map()) {
       const original = uploadedGlyphs.get(character);
       if (original) {
         const imageData = imageDataFromStrokes(strokes, width, height, strokeWidth,
-          context => drawUploadedGlyph(context, original, data));
+          context => {
+            // 덧그린 획을 내보낼 때도 편집 화면과 같은 위치에 업로드 글자를 합성합니다.
+            const guide = measureGuideLetter(context, character, data);
+            drawUploadedGlyph(context, original, data, guide);
+          });
         return { character, imageData, baseline, maximumScale: FONT_METRICS.topLimit / capHeight };
       }
       return {

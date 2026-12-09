@@ -9,30 +9,68 @@
   <link rel="stylesheet" href="./css/style.css">
 </head>
 <body>
-  <main class="page wide-page">
+  <main class="page overview-page">
     <header class="header">
       <h1 class="title">전체 보기</h1>
-      <a class="btn btn-return" id="overview-return" href="./draw.html">그리기로 돌아가기</a>
+      <div class="header-buttons">
+        <a class="btn btn-wide" href="./file.html">내 폰트 목록</a>
+        <button class="btn btn-wide" id="upload-template" type="button" disabled>템플릿 올리기</button>
+        <a class="btn btn-return" id="overview-return" href="./draw.html">그리기로 돌아가기</a>
+      </div>
     </header>
+    <div class="button-row glyph-filters" id="glyph-filters" role="group" aria-label="글자 분류"></div>
     <div class="overview-layout">
       <section aria-label="글자 목록">
-        <div class="button-row glyph-filters" id="glyph-filters" role="group" aria-label="글자 분류"></div>
-        <p id="continue-drawing-hint">글자 칸을 선택하면 해당 글자를 그릴 수 있습니다.</p>
         <div class="alphabet-grid" id="glyph-grid" role="list" aria-label="전체목록"></div>
       </section>
       <section class="export-panel" aria-label="폰트 내보내기">
-        <p class="font-progress" id="glyph-count" role="status"></p>
-        <label class="field" for="family-name">폰트 이름
-          <input id="family-name" value="나의 첫 손글씨" maxlength="80" required>
-        </label>
+        <div class="font-progress">
+          <label for="glyph-progress">진행도</label>
+          <p id="glyph-count" role="status"></p>
+          <progress id="glyph-progress" value="0"></progress>
+        </div>
         <div class="export-actions">
-          <button class="btn btn-primary" type="button" id="download-font" disabled>다운로드 (.otf)</button>
+          <button class="btn btn-primary" type="button" id="download-font" disabled>폰트 다운로드</button>
           <button class="btn" type="button" id="write-letter" disabled>이 폰트로 편지 쓰기</button>
         </div>
         <p id="font-status" role="status"></p>
       </section>
     </div>
   </main>
+
+  <dialog class="dialog" id="ocr-dialog" aria-labelledby="ocr-title">
+    <form id="ocr-form">
+      <h2 id="ocr-title">템플릿 올리기</h2>
+      <div id="ocr-upload-fields">
+        <label class="field" for="ocr-file">작성한 템플릿
+          <input id="ocr-file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp" required aria-describedby="ocr-file-help">
+          <small id="ocr-file-help">한 페이지 PDF 또는 PNG, JPG, WebP 이미지 · 최대 20 MB</small>
+        </label>
+        <div class="template-links">
+          <p>빈 템플릿</p>
+          <div class="button-row">
+            <a class="btn" href="./assets/docs/HANDDIMI-Template.pdf" download>PDF 다운로드</a>
+            <a class="btn" href="./assets/docs/HANDDIMI-Template.png" download>PNG 다운로드</a>
+          </div>
+        </div>
+      </div>
+      <p id="ocr-status" role="status"></p>
+      <div id="ocr-review" hidden>
+        <div class="button-row glyph-filters" id="ocr-filters" role="group" aria-label="가져올 글자 분류">
+          <button class="btn" type="button" data-filter="all" aria-pressed="true">전체</button>
+          <button class="btn" type="button" data-filter="new" aria-pressed="false">새 글자</button>
+          <button class="btn" type="button" data-filter="existing" aria-pressed="false">이미 있는 글자</button>
+        </div>
+        <div id="ocr-glyphs" class="ocr-glyphs"></div>
+        <p id="ocr-selection" aria-live="polite"></p>
+      </div>
+      <div class="button-row">
+        <button class="btn" id="cancel-ocr" type="button">취소</button>
+        <button class="btn btn-primary" id="scan-handwriting" type="submit">글자 확인하기</button>
+        <button class="btn btn-primary" id="save-ocr-font" type="button" hidden>가져오기</button>
+      </div>
+    </form>
+  </dialog>
 
   <script type="module" src="./js/font-page.js"></script>
 </body>

@@ -1,6 +1,6 @@
 import { p5 } from "./main.js";
-import { continueWork, loadUploadedFont, saveUploadedWork } from "./file.js";
-import { DIGITS, ENGLISH_LETTERS, HANDWRITING_CHARACTERS, HANDWRITING_PUNCTUATION, LEGACY_PUNCTUATION, LOWERCASE_LETTERS } from "./characters.js";
+import { continueWork, decodeProjectFont, loadUploadedFont, saveUploadedWork } from "./file.js";
+import { DIGITS, ENGLISH_LETTERS, HANDWRITING_CHARACTERS, GUIDE_LETTER_FONT, LEGACY_PUNCTUATION, measureGuideLetter } from "./characters.js";
 
 const CANVAS_WIDTH = 1118;
 const CANVAS_HEIGHT = 420;
@@ -23,7 +23,6 @@ const GUIDE_LINES = [
 ];
 const GUIDE_LINE_MARGIN = 31;
 const GUIDE_LETTER_COLOR = [0, 0, 0, 10];
-const GUIDE_LETTER_FONT = "Arial";
 
 // 목록에서 선택한 글자와 업로드 ID를 읽고, 전체 보기에서도 같은 폰트를 열도록 연결합니다.
 const params = new URLSearchParams(location.search);
@@ -35,6 +34,7 @@ const MY_FONTS_PAGE = "./file.html";
 const letters = HANDWRITING_CHARACTERS;
 const legacyLetters = [...ENGLISH_LETTERS, ...LEGACY_PUNCTUATION, ...DIGITS];
 let uploadedGlyphs = new Map();
+let templateFont;
 let clearedUploadedLetters = new Set();
 let drawUploadedGlyph;
 let currentIndex = 0;
@@ -75,8 +75,8 @@ const sketch = (p) => {
     drawGuideLetter(p);
     const original = visibleUpload();
     if (original) {
-      drawUploadedGlyph(p.drawingContext, original,
-        { width: CANVAS_WIDTH, baseline: BASELINE_Y, capHeight: BASELINE_Y - CAP_Y });
+      drawUploadedGlyph(p.drawingContext, original, { width: CANVAS_WIDTH },
+        guideLetterLayouts.get(currentLetter()));
     }
 
     p.stroke(34);
@@ -141,30 +141,8 @@ function drawGuideLines(p) {
 }
 
 function measureGuideLetterLayouts(p) {
-  const sampleSize = 100;
-  p.textFont(GUIDE_LETTER_FONT);
-  p.textSize(sampleSize);
-  p.textAlign(p.CENTER, p.BASELINE);
-  const context = p.drawingContext;
-  const capSize = sampleSize * (BASELINE_Y - CAP_Y) / context.measureText("H").actualBoundingBoxAscent;
-  const guideHeight = BASELINE_Y - CAP_Y;
-  return new Map(letters.map(letter => {
-    const isLowercase = LOWERCASE_LETTERS.includes(letter);
-    if (!isLowercase && !HANDWRITING_PUNCTUATION.includes(letter)) {
-      return [letter, { size: capSize, y: BASELINE_Y }];
-    }
-
-    // 소문자는 꼬리까지 포함해 두 실선 사이를 채우고, 특수기호는 넘칠 때만 줄입니다.
-    const { actualBoundingBoxAscent, actualBoundingBoxDescent } = context.measureText(letter);
-    const height = actualBoundingBoxAscent + actualBoundingBoxDescent;
-    const fitScale = guideHeight / Math.max(1, height);
-    const scale = isLowercase ? fitScale : Math.min(capSize / sampleSize, fitScale);
-    const highestY = CAP_Y + actualBoundingBoxAscent * scale;
-    const lowestY = BASELINE_Y - actualBoundingBoxDescent * scale;
-    // 마침표나 따옴표처럼 이미 범위 안에 있는 기호는 평소 기준선 위치를 유지합니다.
-    const y = Math.min(lowestY, Math.max(highestY, BASELINE_Y));
-    return [letter, { size: sampleSize * scale, y }];
-  }));
+  const guide = { baseline: BASELINE_Y, capHeight: BASELINE_Y - CAP_Y };
+  return new Map(letters.map(letter => [letter, measureGuideLetter(p.drawingContext, letter, guide)]));
 }
 
 // 기본 가이드 글자를 유지하고 업로드한 모양은 그 위에 검은 획으로 표시합니다.
@@ -207,13 +185,11 @@ async function saveWork() {
       baseline: BASELINE_Y,
       capHeight: BASELINE_Y - CAP_Y,
       strokeWidth: PEN_SIZE,
-    };
-    if (uploadId) await saveUploadedWork(uploadId, {
-      ...data,
       originalCharacters: [...uploadedGlyphs.keys()],
       clearedUploadedLetters: [...clearedUploadedLetters],
-    });
-    else await continueWork("save", data);
+    };
+    if (uploadId) await saveUploadedWork(uploadId, data);
+    else await continueWork("save", { ...data, templateFont });
     document.querySelector("#draw-status").textContent = "";
     return true;
   } catch (error) {
@@ -227,16 +203,21 @@ async function saveWork() {
 // 두 경우 모두 저장된 획을 복원하고, 업로드 폰트에서는 원본 글리프도 함께 불러옵니다.
 async function loadWork() {
   const saved = uploadId ? await loadUploadedFont(uploadId) : await continueWork("load");
-  if (uploadId) {
-    if (!saved) throw new Error("업로드한 폰트를 찾지 못했습니다.");
+  if (uploadId && !saved) throw new Error("업로드한 폰트를 찾지 못했습니다.");
+  const data = saved?.data;
+  // 목록에서 연 업로드 폰트와 현재 작업에 추가한 템플릿을 같은 방식으로 표시합니다.
+  templateFont = data?.templateFont;
+  const buffer = saved?.buffer ?? decodeProjectFont(data);
+  if (buffer) {
     const font = await import("./font.js");
     drawUploadedGlyph = font.drawUploadedGlyph;
-    uploadedGlyphs = font.readUploadedGlyphs(saved.buffer);
-    clearedUploadedLetters = font.getClearedUploadedLetters(saved.data, uploadedGlyphs.keys());
+    uploadedGlyphs = font.readUploadedGlyphs(buffer);
+    clearedUploadedLetters = font.getClearedUploadedLetters(data, uploadedGlyphs.keys());
+  }
+  if (uploadId) {
     document.querySelector(".title").textContent = saved.name;
     document.title = `${saved.name} | HANDDIMI`;
   }
-  const data = saved?.data;
   for (const letter of letters) letterStrokes[letter] = data?.letterStrokes?.[letter] ?? [];
   // 목록에서 누른 글자를 우선 엽니다. 지정된 글자가 없으면 마지막으로 작업한 글자를 엽니다.
   // 글자 번호만 저장한 이전 작업은 당시 문자 순서로 번호를 해석합니다.
@@ -264,7 +245,9 @@ function updateButtons() {
 
 function updateScreen() {
   letterText.textContent = currentLetter();
-  progressText.textContent = `${currentIndex + 1} / ${letters.length}`;
+  // 현재 글자 번호를 강조할 수 있도록 전체 글자 수와 별도로 표시합니다.
+  progressText.textContent = currentIndex + 1;
+  document.getElementById("progress-total").textContent = ` / ${letters.length}`;
 
   prevButton.disabled = currentIndex === 0;
 

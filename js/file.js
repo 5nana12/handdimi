@@ -172,6 +172,32 @@ export function loadUploadedFont(id) {
 
 // 원본 OTF를 보존하고, 이어 그린 획은 같은 업로드 기록에 따로 저장합니다.
 export function saveUploadedWork(id, data) {
+  return updateUploadedFont(id, { data });
+}
+
+export async function deleteActiveWork() {
+  const db = await openFileDatabase();
+  try {
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction("projects", "readwrite");
+      transaction.oncomplete = resolve;
+      transaction.onabort = () => reject(transaction.error);
+      transaction.objectStore("projects").delete("latest");
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export function deleteUploadedFont(id) {
+  return accessUploadedFonts("readwrite", store => {
+    store.delete(id);
+    return () => undefined;
+  });
+}
+
+// 이름, 원본 OTF, 그리기 기록 중 변경한 항목만 같은 업로드 기록에 저장합니다.
+export function updateUploadedFont(id, changes) {
   return accessUploadedFonts("readwrite", store => {
     const request = store.get(id);
     request.onsuccess = () => {
@@ -179,8 +205,23 @@ export function saveUploadedWork(id, data) {
         store.transaction.abort();
         return;
       }
-      store.put({ ...request.result, data, savedAt: Date.now() }, id);
+      store.put({ ...request.result, ...changes, savedAt: Date.now() }, id);
     };
     return () => undefined;
   });
+}
+
+// 일반 작업은 보관 목록에서도 JSON으로 저장되므로 원본 OTF를 Base64로 보관합니다.
+export function encodeProjectFont(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 8192) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
+  }
+  return btoa(binary);
+}
+
+export function decodeProjectFont(data) {
+  if (!data?.templateFont) return undefined;
+  return Uint8Array.from(atob(data.templateFont), character => character.charCodeAt(0)).buffer;
 }

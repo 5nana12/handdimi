@@ -15,10 +15,6 @@
       <button class="btn btn-primary" id="new-font" type="button" disabled>새 폰트 만들기</button>
     </header>
     <p id="library-status" role="status"></p>
-    <div class="library-empty" id="empty-library" hidden>
-      <h2>아직 폰트가 없어요</h2>
-      <p>첫 폰트를 만들어 보세요</p>
-    </div>
     <div class="library-table" id="font-library" hidden>
       <table>
         <thead>
@@ -27,49 +23,33 @@
         <tbody id="font-rows"></tbody>
       </table>
     </div>
+    <div class="library-empty" id="empty-library" hidden><p>만든 폰트가 없어요</p></div>
   </main>
 
   <dialog class="dialog" id="new-font-dialog" aria-labelledby="new-font-title">
     <form id="new-font-form">
       <h2 id="new-font-title">새 폰트 만들기</h2>
       <label class="field" for="new-font-name">폰트 이름
-        <input id="new-font-name" value="나의 새 손글씨" required maxlength="80" autofocus>
+        <input id="new-font-name" placeholder="나의 새 손글씨" required maxlength="80" autofocus>
       </label>
-      <section class="template-panel" aria-labelledby="template-title">
-        <div>
-          <h3 id="template-title">손글씨 템플릿</h3>
-          <p>라벨 아래에 한 글자씩 쓰고 페이지 전체를 올려 주세요. A칸에 쓴 모양은 A로 배정됩니다.</p>
-        </div>
-        <div class="button-row">
-          <a class="btn" href="./assets/docs/HANDDIMI-Template.pdf" download>PDF 다운로드</a>
-          <a class="btn" href="./assets/docs/HANDDIMI-Template.png" download>PNG 다운로드</a>
-          <button class="btn" id="upload-handwriting" type="button">작성한 파일 업로드</button>
-        </div>
-      </section>
       <p id="new-font-status" role="status"></p>
       <div class="button-row">
         <button class="btn" id="cancel-new-font" type="button">취소</button>
-        <button class="btn btn-primary" type="submit">그리기 시작하기</button>
+        <button class="btn btn-primary" type="submit">만들기</button>
       </div>
     </form>
   </dialog>
 
-  <dialog class="dialog" id="ocr-dialog" aria-labelledby="ocr-title">
-    <form id="ocr-form">
-      <h2 id="ocr-title">그린 파일 업로드</h2>
-      <label class="field" for="ocr-file">작성한 템플릿
-        <input id="ocr-file" type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" required>
-        <small>한 페이지 PDF 또는 PNG, JPG, WebP 이미지 · 최대 20 MB</small>
+  <dialog class="dialog" id="project-dialog" aria-labelledby="project-title">
+    <form id="project-form">
+      <h2 id="project-title"></h2>
+      <label class="field" id="rename-field" for="rename-font">폰트 이름
+        <input id="rename-font" maxlength="80">
       </label>
-      <p id="ocr-status" role="status"></p>
-      <fieldset id="ocr-review" hidden>
-        <legend>템플릿 칸별 미리보기</legend>
-        <div id="ocr-glyphs" class="ocr-glyphs"></div>
-      </fieldset>
+      <p id="project-status" role="status"></p>
       <div class="button-row">
-        <button class="btn" id="cancel-ocr" type="button">닫기</button>
-        <button class="btn btn-primary" id="scan-handwriting" type="submit">글자 확인하기</button>
-        <button class="btn btn-primary" id="save-ocr-font" type="button" hidden>폰트 저장</button>
+        <button class="btn" id="cancel-project" type="button">취소</button>
+        <button class="btn btn-primary" id="confirm-project" type="submit"></button>
       </div>
     </form>
   </dialog>
