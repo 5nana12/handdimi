@@ -60,7 +60,6 @@ body {
   cursor: pointer;
 }
 
-.btn:not(:disabled):hover { background: var(--surface-hover); }
 .btn:disabled { opacity: 0.45; cursor: default; }
 .btn-wide { width: 168px; }
 .btn-mid { width: 148px; }
@@ -73,8 +72,6 @@ body {
   background: var(--ink);
   color: #fff;
 }
-
-.btn-primary:not(:disabled):hover { background: #111; }
 
 .field {
   display: grid;
@@ -153,6 +150,16 @@ body {
 
 .start-sample .letter-cell { aspect-ratio: 118 / 106; padding: 6px 9px; }
 .start-sample .letter-cell:first-child { border-color: var(--ink); }
+
+@media (hover: hover) {
+  .start-sample .letter-cell:hover { opacity: 0.3; }
+  .btn:not(:disabled):hover { opacity: 0.6; }
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .start-sample .letter-cell,
+  .btn:not(:disabled) { transition: opacity 300ms ease-in-out; }
+}
 
 .sample-glyph {
   position: absolute;
@@ -347,6 +354,11 @@ progress::-moz-progress-bar { background: var(--ink); border-radius: 999px; }
   max-height: 70%;
   object-fit: contain;
   mix-blend-mode: multiply;
+}
+
+.letter-cell-small-mark canvas {
+  max-width: 42%;
+  max-height: 38%;
 }
 
 .export-panel { max-width: 300px; }
