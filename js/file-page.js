@@ -193,6 +193,10 @@ function appendProject(project, index) {
   });
   menu.append(trigger, actions);
   row.insertCell().append(menu);
+  row.addEventListener("click", event => {
+    if (event.defaultPrevented || event.target.closest("a, .library-menu")) return;
+    link.click();
+  });
 }
 
 window.addEventListener("pageshow", event => {

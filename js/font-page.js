@@ -1,3 +1,4 @@
+import { afterPaint } from "./paint.js";
 import { continueWork, decodeProjectFont, downloadFont, encodeProjectFont, loadUploadedFont, updateUploadedFont } from "./file.js";
 import { exportNamedFont, getClearedUploadedLetters, getDrawnGlyphs, getGlyphs, readUploadedGlyphs, registerGlyphs } from "./font.js";
 import { CHARACTER_GROUPS, HANDWRITING_CHARACTERS } from "./characters.js";
@@ -39,17 +40,36 @@ const download = document.querySelector("#download-font");
 const write = document.querySelector("#write-letter");
 const status = document.querySelector("#font-status");
 
-// 이 화면에서 업로드 원본과 추가 획을 합친 OTF를 다운로드합니다.
-download.addEventListener("click", () => {
+let converting = false;
+let hasGlyphs = false;
+
+function setConverting(value) {
+  converting = value;
+  status.classList.toggle("is-loading", value);
+  download.disabled = write.disabled = value || !hasGlyphs;
+  uploadButton.disabled = value || !projectLoaded;
+}
+
+async function convertFont(useFont) {
+  if (converting || !hasGlyphs) return;
+  status.textContent = "손글씨를 폰트로 변환하고 있습니다.";
+  setConverting(true);
   try {
-    const displayName = fontName;
-    const result = exportNamedFont(displayName, undefined, uploadedGlyphs);
-    downloadFont(result, displayName);
-    status.textContent = `설치 후 폰트 이름: ${result.familyName}`;
+    await afterPaint();
+    const name = fontName;
+    const result = exportNamedFont(name, undefined, uploadedGlyphs);
+    await useFont(result, name);
   } catch (error) {
     status.textContent = error.message;
+  } finally {
+    setConverting(false);
   }
-});
+}
+
+download.addEventListener("click", () => convertFont((result, name) => {
+  downloadFont(result, name);
+  status.textContent = `설치 후 폰트 이름: ${result.familyName}`;
+}));
 
 function createGlyphPreview(record, original) {
   const canvas = document.createElement("canvas");
@@ -70,7 +90,7 @@ function createGlyphPreview(record, original) {
   return canvas;
 }
 
-// 각 칸은 해당 글자의 그리기 화면으로 이동하는 링크입니다. 마지막 작업 위치는 전체 보기에서 따로 강조하지 않습니다.
+// 각 칸은 해당 글자의 그리기 화면으로 이동하는 링크입니다.
 function renderGlyphs() {
   const records = new Map(getGlyphs().map(record => [record.character, record]));
   // 분류를 바꿔도 진행도는 전체 글자 기준으로 표시하고, 원본과 획이 모두 있는 글자는 한 번만 셉니다.
@@ -88,6 +108,9 @@ function renderGlyphs() {
     cell.dataset.letter = character;
     cell.textContent = character;
     if (projectLoaded) {
+      if (!readyCount && character === (data?.selectedLetter ?? HANDWRITING_CHARACTERS[0])) {
+        cell.setAttribute("aria-current", "true");
+      }
       const params = new URLSearchParams({ letter: character });
       if (uploadId) params.set("upload", uploadId);
       cell.href = `./draw.html?${params}`;
@@ -105,34 +128,27 @@ function renderGlyphs() {
   completed.textContent = readyCount;
   count.replaceChildren(completed, ` / ${HANDWRITING_CHARACTERS.length}`);
   progress.value = readyCount;
-  download.disabled = write.disabled = records.size === 0 && uploadedGlyphs.size === 0;
-  uploadButton.disabled = !projectLoaded;
+  hasGlyphs = readyCount > 0;
+  setConverting(converting);
 }
 
-write.addEventListener("click", () => {
-  try {
-    const familyName = fontName;
-    const { buffer } = exportNamedFont(familyName, undefined, uploadedGlyphs);
+write.addEventListener("click", () => convertFont(async ({ buffer }, familyName) => {
+  const url = await new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.addEventListener("load", () => {
-      try {
-        sessionStorage.setItem("handdimi-letter-font", JSON.stringify({ familyName, url: reader.result }));
-        // 편지에서 전체 보기로 돌아갈 때 같은 업로드 폰트를 열 수 있도록 ID를 전달합니다.
-        const params = new URLSearchParams({ font: "custom" });
-        if (uploadId) params.set("upload", uploadId);
-        location.href = `./letter.html?${params}`;
-      } catch {
-        status.textContent = "편지에 사용할 폰트를 저장하지 못했습니다.";
-      }
-    });
-    reader.addEventListener("error", () => {
-      status.textContent = "편지에 사용할 폰트를 읽지 못했습니다.";
-    });
+    reader.addEventListener("load", () => resolve(reader.result));
+    reader.addEventListener("error", () => reject(new Error("편지에 사용할 폰트를 읽지 못했습니다.")));
     reader.readAsDataURL(new Blob([buffer], { type: "font/otf" }));
-  } catch (error) {
-    status.textContent = error.message;
+  });
+  try {
+    sessionStorage.setItem("handdimi-letter-font", JSON.stringify({ familyName, url }));
+  } catch {
+    throw new Error("편지에 사용할 폰트를 저장하지 못했습니다.");
   }
-});
+  const params = new URLSearchParams({ font: "custom" });
+  if (uploadId) params.set("upload", uploadId);
+  status.textContent = "";
+  location.href = `./letter.html?${params}`;
+}));
 
 window.addEventListener("pageshow", event => {
   if (event.persisted) location.reload();

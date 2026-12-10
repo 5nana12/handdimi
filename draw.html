@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>나의 첫 손글씨 | HANDDIMI</title>
-  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <title>HANDDIMI</title>
+  <link rel="icon" href="./favicon.svg?v=2" type="image/svg+xml" sizes="32x32">
   <link rel="stylesheet" href="./css/reset.css">
   <link rel="stylesheet" href="./css/style.css">
 </head>
@@ -26,7 +26,14 @@
     </section>
 
     <p id="draw-status" role="status"></p>
-    <div id="canvas-box"></div>
+    <div id="canvas-box">
+      <div class="draw-guides" aria-hidden="true">
+        <img src="./assets/img/figma-guide-cap.svg" alt="">
+        <img src="./assets/img/figma-guide-dash.svg" alt="">
+        <img src="./assets/img/figma-guide-base.svg" alt="">
+        <img src="./assets/img/figma-guide-dash.svg" alt="">
+      </div>
+    </div>
 
     <footer class="footer">
       <div class="footer-left">

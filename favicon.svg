@@ -1,14 +1,13 @@
 <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g clip-path="url(#clip0_110_471)">
-<path d="M25 0H7C3.13401 0 0 3.13401 0 7V25C0 28.866 3.13401 32 7 32H25C28.866 32 32 28.866 32 25V7C32 3.13401 28.866 0 25 0Z" fill="#FAF8F2"/>
-<path id="curved-trail" d="M7 22C8.5 25.5 16 26 16 22C16 19 10.5 21 12 18.5C13 16.8 15 17.5 17 16" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke="#41413E"/>
-<g id="pencil">
-<path d="M17 16L18 12L23 7C23.4667 6.53333 23.9333 6.53333 24.4 7L25 7.6C25.4667 8.06667 25.4667 8.53333 25 9L20 14L17 16Z" fill="#FAF8F2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke="#41413E"/>
-<path d="M18 12L20 14" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" stroke="#41413E"/>
-</g>
+<g clip-path="url(#clip0_818_2068)">
+<path d="M25 0H7C3.13401 0 0 3.13401 0 7V25C0 28.866 3.13401 32 7 32H25C28.866 32 32 28.866 32 25V7C32 3.13401 28.866 0 25 0Z" fill="#FCFCFC"/>
+<path d="M5.13281 22.717C6.86814 26.768 15.5481 27.346 15.5481 22.717C15.5481 19.2463 9.18265 21.5609 10.9191 18.666C12.0775 16.6992 14.392 17.5099 16.7065 15.7734" stroke-width="2.32258" stroke-linecap="round" stroke-linejoin="round" stroke="#262626"/>
+<path d="M16.875 15.7012L17.8911 11.9754C17.9965 11.5539 18.2073 11.1775 18.5234 10.8464L23.0847 6.28506C24.1384 5.2614 25.1546 5.23882 26.1331 6.21732C27.1116 7.19581 27.089 8.21194 26.0653 9.26571L21.504 13.827C21.1728 14.1582 20.7965 14.384 20.375 14.5044L16.875 15.7012Z" fill="white" stroke-width="2.06452" stroke-linecap="round" stroke-linejoin="round" stroke="#262626"/>
+<path d="M16.9023 15.6598L17.4104 13.7969L18.6523 15.0614L16.9023 15.6598Z" fill="#262626" stroke-width="2.06452" stroke-linecap="round" stroke-linejoin="round" stroke="#262626"/>
+<path d="M18.709 10.918L21.4187 13.6276" stroke-width="1.80645" stroke-linecap="round" stroke-linejoin="round" stroke="#262626"/>
 </g>
 <defs>
-<clipPath id="clip0_110_471">
+<clipPath id="clip0_818_2068">
 <rect width="32" height="32" fill="white"/>
 </clipPath>
 </defs>

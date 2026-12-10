@@ -223,7 +223,7 @@ function compositeLuminanceOnWhite(data, offset) {
  * 투명 배경은 흰색에 합성해 판정하므로 투명 픽셀이 검정으로 오인되지 않는다.
  *
  * @param {ImageData} sourceImageData 원본 픽셀 데이터
- * @param {{ threshold?: number, padding?: number, baseline?: number }} options
+ * @param {{ threshold?: number, padding?: number, baseline?: number, preserveEdges?: boolean }} options
  * @returns {{ imageData: ImageData, bounds: object, padding: number, baseline: number }}
  */
 export function extractGlyphImageData(sourceImageData, options = {}) {
@@ -278,13 +278,14 @@ export function extractGlyphImageData(sourceImageData, options = {}) {
 
   for (let y = minY; y <= maxY; y += 1) {
     for (let x = minX; x <= maxX; x += 1) {
-      if (!mask[y * width + x]) continue;
+      if (!options.preserveEdges && !mask[y * width + x]) continue;
       const outputX = x - minX + padding;
       const outputY = y - minY + padding;
       const outputIndex = (outputY * outputWidth + outputX) * 4;
-      output.data[outputIndex] = 0;
-      output.data[outputIndex + 1] = 0;
-      output.data[outputIndex + 2] = 0;
+      const tone = options.preserveEdges
+        ? compositeLuminanceOnWhite(data, (y * width + x) * 4)
+        : 0;
+      output.data[outputIndex] = output.data[outputIndex + 1] = output.data[outputIndex + 2] = tone;
       output.data[outputIndex + 3] = 255;
     }
   }
@@ -300,16 +301,17 @@ export function extractGlyphImageData(sourceImageData, options = {}) {
     padding,
     baseline,
     maximumScale: options.maximumScale,
+    ...(options.preserveEdges ? { traceThreshold: threshold } : {}),
     sourceWidth: width,
     sourceHeight: height,
   };
 }
 
-function makeTraceOptions(smooth) {
+function makeTraceOptions(preserveEdges) {
   return {
     ...TRACE_OPTIONS,
     // 2배 격자에서 윤곽을 추적한 뒤 SVG 좌표를 원래 크기로 되돌립니다.
-    ...(smooth ? { ltres: 1, qtres: 4, scale: 0.5 } : {}),
+    ...(preserveEdges ? { ltres: 0.45, qtres: 1, scale: 0.5 } : {}),
     pal: [
       { r: 0, g: 0, b: 0, a: 255 },
       { r: 255, g: 255, b: 255, a: 255 },
@@ -317,44 +319,36 @@ function makeTraceOptions(smooth) {
   };
 }
 
-function smoothScannedMask(imageData) {
-  const { width, height, data } = imageData;
+function makeScannedMask(imageData, threshold) {
+  const { width, height } = imageData;
   const source = document.createElement("canvas");
   source.width = width;
   source.height = height;
-  const sourceContext = source.getContext("2d");
-  const softened = new ImageData(new Uint8ClampedArray(data), width, height);
+  source.getContext("2d").putImageData(imageData, 0, 0);
 
-  // 이진화로 생긴 픽셀 계단을 작은 가중 평균으로 완화한 뒤 반 픽셀 간격으로 다시 샘플링합니다.
-  for (let y = 1; y < height - 1; y += 1) {
-    for (let x = 1; x < width - 1; x += 1) {
-      const index = (y * width + x) * 4;
-      const above = index - width * 4;
-      const below = index + width * 4;
-      const value = (4 * data[index] +
-        2 * (data[index - 4] + data[index + 4] + data[above] + data[below]) +
-        data[above - 4] + data[above + 4] + data[below - 4] + data[below + 4]) / 16;
-      softened.data[index] = softened.data[index + 1] = softened.data[index + 2] = value;
-    }
-  }
-  sourceContext.putImageData(softened, 0, 0);
-
+  // 원본 가장자리의 명암을 2배 격자에서 샘플링한 뒤 한 번만 이진화합니다.
   const enlarged = document.createElement("canvas");
   enlarged.width = width * 2;
   enlarged.height = height * 2;
   const context = enlarged.getContext("2d");
   context.drawImage(source, 0, 0, enlarged.width, enlarged.height);
-  return context.getImageData(0, 0, enlarged.width, enlarged.height);
+  const mask = context.getImageData(0, 0, enlarged.width, enlarged.height);
+  for (let offset = 0; offset < mask.data.length; offset += 4) {
+    const tone = mask.data[offset] < threshold ? 0 : 255;
+    mask.data[offset] = mask.data[offset + 1] = mask.data[offset + 2] = tone;
+  }
+  return mask;
 }
 
 /* --------------------------------------------------------------------------
  * 2. 흑백 ImageData를 ImageTracerJS SVG로 변환
  * ----------------------------------------------------------------------- */
 
-export function traceImageDataToSvg(imageData, { smooth = false } = {}) {
-  const mask = smooth ? smoothScannedMask(imageData) : imageData;
-  const svg = imageTracer.imagedataToSVG(mask, makeTraceOptions(smooth));
-  if (!smooth) return svg;
+export function traceImageDataToSvg(imageData, { traceThreshold } = {}) {
+  const preserveEdges = Number.isFinite(traceThreshold);
+  const mask = preserveEdges ? makeScannedMask(imageData, traceThreshold) : imageData;
+  const svg = imageTracer.imagedataToSVG(mask, makeTraceOptions(preserveEdges));
+  if (!preserveEdges) return svg;
 
   const documentSvg = new DOMParser().parseFromString(svg, "image/svg+xml");
   const measurementPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
@@ -363,39 +357,34 @@ export function traceImageDataToSvg(imageData, { smooth = false } = {}) {
       path.remove();
       continue;
     }
-
-    // 외곽선과 내부 구멍을 따로 보정해 작은 꺾임을 줄이면서 각각의 방향을 유지합니다.
     const contours = path.getAttribute("d").match(/M[^M]*/g) ?? [];
-    path.setAttribute("d", contours.map(contour => smoothScannedContour(measurementPath, contour)).join(" "));
+    path.setAttribute("d", contours.map(contour => roundScannedContour(measurementPath, contour)).join(" "));
   }
   return new XMLSerializer().serializeToString(documentSvg.documentElement);
 }
 
-function smoothScannedContour(path, contour) {
+function roundScannedContour(path, contour) {
   path.setAttribute("d", contour);
   const length = path.getTotalLength();
   if (length < 8) return contour;
 
-  const count = Math.max(12, Math.ceil(length / 1.65));
+  // 짧은 픽셀 계단만 완화하고 각 윤곽의 방향과 구멍은 그대로 둡니다.
+  const count = Math.max(16, Math.ceil(length / 2));
   const points = Array.from({ length: count }, (_, index) => path.getPointAtLength(length * index / count));
-  const softened = points.map((point, index) => {
-    const previous = points[(index + count - 1) % count];
-    const next = points[(index + 1) % count];
-    const before = points[(index + count - 2) % count];
-    const after = points[(index + 2) % count];
+  const outline = points.map((point, index) => {
+    const before = points[(index + count - 1) % count];
+    const after = points[(index + 1) % count];
     return {
-      x: (before.x + 4 * previous.x + 6 * point.x + 4 * next.x + after.x) / 16,
-      y: (before.y + 4 * previous.y + 6 * point.y + 4 * next.y + after.y) / 16,
+      x: (before.x + 6 * point.x + after.x) / 8,
+      y: (before.y + 6 * point.y + after.y) / 8,
     };
   });
-
-  // 인접 점의 중간점을 곡선의 접점으로 사용해 윤곽이 각지지 않게 이어집니다.
-  const coordinates = ({ x, y }) => `${x.toFixed(3)} ${y.toFixed(3)}`;
-  const midpoint = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
-  const start = midpoint(softened.at(-1), softened[0]);
-  const curves = softened.map((point, index) =>
-    `Q${coordinates(point)} ${coordinates(midpoint(point, softened[(index + 1) % count]))}`);
-  return `M${coordinates(start)} ${curves.join(" ")} Z`;
+  const format = ({ x, y }) => `${x.toFixed(3)} ${y.toFixed(3)}`;
+  const midpoint = (a, b) => format({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+  const start = midpoint(outline.at(-1), outline[0]);
+  const curves = outline.map((point, index) =>
+    `Q${format(point)} ${midpoint(point, outline[(index + 1) % count])}`);
+  return `M${start} ${curves.join(" ")} Z`;
 }
 
 function parseFillColor(fillValue) {
@@ -1029,7 +1018,7 @@ function createGlyphFromRecord(record) {
       advanceWidth: glyph.advanceWidth };
   }
 
-  const svg = traceImageDataToSvg(record.normalized.imageData, { smooth: record.smooth });
+  const svg = traceImageDataToSvg(record.normalized.imageData, record.normalized);
   const vector = svgToOpenTypePath(svg, record.normalized);
   const maximumPathX = vector.path.commands.reduce((maximum, command) => {
     const values = [command.x, command.x1, command.x2].filter(Number.isFinite);

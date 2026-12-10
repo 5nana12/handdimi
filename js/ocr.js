@@ -170,14 +170,14 @@ function readCell(context, character, left, right, top, bottom, baseline) {
   if (ink < 12) return [];
 
   const normalized = extractGlyphImageData(imageData, {
-    baseline: baseline - y, threshold, padding: 8, maximumScale: 7,
+    baseline: baseline - y, threshold, padding: 8, maximumScale: 7, preserveEdges: true,
   });
-  return [{ character, normalized, smooth: true }];
+  return [{ character, normalized }];
 }
 
 export function previewScannedGlyph(glyph) {
   const { imageData, baseline, maximumScale } = glyph.normalized;
-  const svg = traceImageDataToSvg(imageData, { smooth: glyph.smooth });
+  const svg = traceImageDataToSvg(imageData, glyph.normalized);
   // 모든 미리보기에서 같은 크기의 칸과 기준선을 사용합니다.
   const size = 1000 / maximumScale;
   const left = (imageData.width - size) / 2;
