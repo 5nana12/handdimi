@@ -27,9 +27,9 @@ const PAPER = {
 
 const COLORS = {
   paper: "#ffffff",
-  line: "#dcdcdc",
-  grid: "#e6e6e6",
-  ink: "#222222"
+  line: "#dedede",
+  grid: "#ebebeb",
+  ink: "#262626"
 };
 
 // 편지지의 배치는 유지하고, PNG의 글씨와 격자는 3배 해상도로 다시 그립니다.
@@ -78,7 +78,7 @@ export function initLetter({ previewId = "preview" } = {}) {
     p.draw = () => {
       const layout = makeLayout(p);
       if (p.height !== layout.height) p.resizeCanvas(PAPER.width, layout.height);
-      drawLetter(p, layout);
+      drawLetter(p, layout, true);
     };
   });
   return P;
@@ -324,13 +324,13 @@ function makeLayout(g) {
 // =========================================================
 //  그리기 (미리보기·다운로드 공용)
 // =========================================================
-function drawLetter(g, layout) {
+function drawLetter(g, layout, preview = false) {
   g.background(COLORS.paper);
-  drawPaper(g, layout.height);
-  drawText(g, layout.rows);
+  drawPaper(g, layout.height, preview);
+  drawText(g, layout.rows, preview);
 }
 
-function drawPaper(g, h) {
+function drawPaper(g, h, preview) {
   const left = PAPER.marginX;
   const right = PAPER.width - PAPER.marginX;
   g.strokeWeight(1);
@@ -339,7 +339,8 @@ function drawPaper(g, h) {
     const bottom = Math.max(529, h - PAPER.minHeight + 529);
     g.stroke(COLORS.line);
     for (let y = PAPER.firstLine; y <= bottom; y += PAPER.lineGap) {
-      g.line(left, y + 0.5, right, y + 0.5);
+      const lineY = y + (preview ? -1.5 : 0.5);
+      g.line(left, lineY, right, lineY);
     }
   } else if (state.paper === "grid") {
     const s = PAPER.gridSize;
@@ -355,11 +356,12 @@ function drawPaper(g, h) {
   // blank(무지): 선 없음
 }
 
-function drawText(g, rows) {
+function drawText(g, rows, preview) {
   setInk(g);
+  const x = PAPER.textX - (preview ? 3 : 0);
+  const firstBaseline = PAPER.firstLine - PAPER.baselineOffset - (preview ? 5 : 0);
   rows.forEach((row, i) => {
-    const y = PAPER.firstLine + i * PAPER.lineGap - PAPER.baselineOffset;
-    g.text(row, PAPER.textX, y);
+    g.text(row, x, firstBaseline + i * PAPER.lineGap);
   });
 }
 

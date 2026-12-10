@@ -2,7 +2,7 @@
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   if (motion.matches) return;
 
-  const introUrl = new URL("../assets/img/handdimi-intro.svg", document.currentScript.src);
+  const introUrl = new URL("../assets/img/handdimi-intro.svg?v=2", document.currentScript.src);
   document.documentElement.classList.add("has-start-intro");
 
   document.addEventListener("DOMContentLoaded", async () => {
@@ -42,12 +42,20 @@
       if (finished) return;
 
       const asset = new DOMParser().parseFromString(markup, "image/svg+xml");
+      if (asset.documentElement.namespaceURI !== "http://www.w3.org/2000/svg" ||
+          asset.documentElement.localName !== "svg") {
+        revealPage();
+        return;
+      }
       const icon = document.importNode(asset.documentElement, true);
       const trail = icon.querySelector("#curved-trail");
       const pencil = icon.querySelector("#pencil");
-      if (!trail || !pencil) throw new Error("Intro SVG paths unavailable");
-
       intro.append(icon);
+      if (!(trail instanceof SVGGeometryElement) || !(pencil instanceof SVGGElement)) {
+        hold = setTimeout(revealPage, 200);
+        return;
+      }
+
       const length = trail.getTotalLength();
       const tip = trail.getPointAtLength(length);
       trail.style.strokeDasharray = `${length} ${length}`;

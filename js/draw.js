@@ -1,6 +1,6 @@
 import { p5 } from "./main.js";
 import { continueWork, decodeProjectFont, loadUploadedFont, saveUploadedWork } from "./file.js";
-import { DIGITS, ENGLISH_LETTERS, HANDWRITING_CHARACTERS, GUIDE_LETTER_FONT, LEGACY_PUNCTUATION, measureGuideLetter } from "./characters.js";
+import { DIGITS, ENGLISH_LETTERS, HANDWRITING_CHARACTERS, LEGACY_PUNCTUATION, measureGuideLetter } from "./characters.js";
 
 const CANVAS_WIDTH = 1118;
 const CANVAS_HEIGHT = 420;
@@ -8,21 +8,10 @@ const PEN_SIZE = 18;
 const HISTORY_LIMIT = 50;
 
 const CAP_Y = 62;
-const MIDDLE_Y = 178;
 const BASELINE_Y = 299;
-const DESCENDER_Y = 365;
-
-const COMMON_LINE = { color: 214, weight: 1, dash: [] };
-const CASE_LINE = { color: 222, weight: 1, dash: [4, 6] };
-
-const GUIDE_LINES = [
-  { y: CAP_Y, ...COMMON_LINE },
-  { y: MIDDLE_Y, ...CASE_LINE },
-  { y: BASELINE_Y, ...COMMON_LINE },
-  { y: DESCENDER_Y, ...CASE_LINE },
-];
-const GUIDE_LINE_MARGIN = 31;
-const GUIDE_LETTER_COLOR = [0, 0, 0, 10];
+const GUIDE_LETTER_COLOR = 235;
+const GUIDE_FONT = "Chiron GoRound TC";
+const GUIDE_FONT_SIZE = 368 * CANVAS_HEIGHT / 480;
 
 // 목록에서 선택한 글자와 업로드 ID를 읽고, 전체 보기에서도 같은 폰트를 열도록 연결합니다.
 const params = new URLSearchParams(location.search);
@@ -70,8 +59,7 @@ const sketch = (p) => {
   };
 
   p.draw = () => {
-    p.background(255);
-    drawGuideLines(p);
+    p.clear();
     drawGuideLetter(p);
     const original = visibleUpload();
     if (original) {
@@ -130,16 +118,6 @@ const sketch = (p) => {
   }
 };
 
-function drawGuideLines(p) {
-  for (const line of GUIDE_LINES) {
-    p.stroke(line.color);
-    p.strokeWeight(line.weight);
-    p.drawingContext.setLineDash(line.dash);
-    p.line(GUIDE_LINE_MARGIN, line.y, CANVAS_WIDTH - GUIDE_LINE_MARGIN, line.y);
-  }
-  p.drawingContext.setLineDash([]);
-}
-
 function measureGuideLetterLayouts(p) {
   const guide = { baseline: BASELINE_Y, capHeight: BASELINE_Y - CAP_Y };
   return new Map(letters.map(letter => [letter, measureGuideLetter(p.drawingContext, letter, guide)]));
@@ -153,12 +131,11 @@ function visibleUpload() {
 
 function drawGuideLetter(p) {
   p.noStroke();
-  p.fill(...GUIDE_LETTER_COLOR);
-  p.textFont(GUIDE_LETTER_FONT);
-  const { size, y } = guideLetterLayouts.get(currentLetter());
-  p.textSize(size);
+  p.fill(GUIDE_LETTER_COLOR);
+  p.textFont(GUIDE_FONT);
+  p.textSize(GUIDE_FONT_SIZE);
   p.textAlign(p.CENTER, p.BASELINE);
-  p.text(currentLetter(), CANVAS_WIDTH / 2, y);
+  p.text(currentLetter(), CANVAS_WIDTH / 2, BASELINE_Y - 5);
 }
 
 function drawStroke(p, stroke) {
@@ -318,6 +295,7 @@ try {
     updateScreen();
     ready = true;
     document.querySelector(".info").removeAttribute("data-loading");
+    document.fonts.load(`400 ${GUIDE_FONT_SIZE}px "${GUIDE_FONT}"`).catch(() => {});
     new p5(sketch);
   }
 } catch (error) {
@@ -325,6 +303,7 @@ try {
   // 그리기 화면을 시작하지 않습니다. 전체 보기와 폰트 목록으로는 돌아갈 수 있습니다.
   document.querySelector("#draw-status").textContent = "이 폰트의 그리기 작업을 열지 못했습니다.";
   document.querySelector("footer").hidden = true;
+  document.querySelector(".draw-guides").hidden = true;
   document.getElementById("btn-overview").onclick = () => location.href = OVERVIEW_PAGE;
   document.getElementById("btn-my-fonts").onclick = () => location.href = MY_FONTS_PAGE;
   console.error(error);

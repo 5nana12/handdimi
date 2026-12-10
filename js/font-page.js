@@ -70,7 +70,7 @@ function createGlyphPreview(record, original) {
   return canvas;
 }
 
-// 각 칸은 해당 글자의 그리기 화면으로 이동하는 링크입니다. 마지막 작업 위치는 전체 보기에서 따로 강조하지 않습니다.
+// 각 칸은 해당 글자의 그리기 화면으로 이동하는 링크입니다.
 function renderGlyphs() {
   const records = new Map(getGlyphs().map(record => [record.character, record]));
   // 분류를 바꿔도 진행도는 전체 글자 기준으로 표시하고, 원본과 획이 모두 있는 글자는 한 번만 셉니다.
@@ -88,6 +88,9 @@ function renderGlyphs() {
     cell.dataset.letter = character;
     cell.textContent = character;
     if (projectLoaded) {
+      if (!readyCount && character === (data?.selectedLetter ?? HANDWRITING_CHARACTERS[0])) {
+        cell.setAttribute("aria-current", "true");
+      }
       const params = new URLSearchParams({ letter: character });
       if (uploadId) params.set("upload", uploadId);
       cell.href = `./draw.html?${params}`;
