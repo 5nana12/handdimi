@@ -110,6 +110,62 @@ body {
   font-size: 14px;
 }
 
+[role="status"].is-loading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+[role="status"].is-loading::before {
+  flex: 0 0 20px;
+  width: 20px;
+  height: 20px;
+  background: url("../assets/img/handdimi-intro.svg?v=2") center / contain no-repeat;
+  content: "";
+}
+
+#ocr-dialog:has(#ocr-status.is-loading)::before {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--dialog-backdrop);
+  content: "";
+}
+
+#ocr-status.is-loading {
+  position: absolute;
+  z-index: 2;
+  inset: 50% auto auto 50%;
+  width: min(280px, calc(100% - 32px));
+  transform: translate(-50%, -50%);
+  border-radius: var(--radius-large);
+  background: var(--surface);
+  box-shadow: var(--dialog-shadow);
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+  padding: 18px 16px;
+  text-align: center;
+}
+
+#ocr-status.is-loading::before {
+  flex-basis: 32px;
+  width: 32px;
+  height: 32px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [role="status"].is-loading::before { animation: loading-pencil 900ms ease-in-out infinite alternate; }
+}
+
+@keyframes loading-pencil {
+  from { transform: rotate(-10deg); opacity: 0.6; }
+  to { transform: rotate(10deg); opacity: 1; }
+}
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -340,16 +396,17 @@ progress::-moz-progress-bar { background: var(--ink); border-radius: 999px; }
 
 .draw-guides { position: absolute; inset: 0; pointer-events: none; }
 .draw-guides img { position: absolute; left: 2.43%; width: 95.15%; height: auto; transform: translateY(-50%); }
-.draw-guides img:nth-child(1) { top: 14.61%; }
+.draw-guides img:nth-child(1) { top: var(--draw-cap-line); transform: translateY(-33.333333%); }
 .draw-guides img:nth-child(2) { top: 42.17%; }
-.draw-guides img:nth-child(3) { top: 70.98%; }
+.draw-guides img:nth-child(3) { top: var(--draw-baseline); transform: translateY(-33.333333%); }
 .draw-guides img:nth-child(4) { top: 86.64%; }
 
 #canvas-box canvas {
-  position: relative;
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100% !important;
-  height: auto !important;
+  height: 100% !important;
   cursor: crosshair;
 }
 
@@ -426,7 +483,8 @@ progress::-moz-progress-bar { background: var(--ink); border-radius: 999px; }
 .letter-controls .field:has(textarea) { margin-top: 27px; }
 .letter-controls select {
   appearance: none;
-  padding-right: 34px;
+  padding-inline: 12px 34px;
+  font-size: 13px;
   background: var(--surface) url("../assets/img/figma-chevron.svg") no-repeat right 14px center;
 }
 .letter-controls textarea { min-height: 386px; resize: vertical; padding: 12px; font-size: 13px; line-height: 15px; }

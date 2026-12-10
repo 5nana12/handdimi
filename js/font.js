@@ -376,7 +376,8 @@ function smoothScannedContour(path, contour) {
   const length = path.getTotalLength();
   if (length < 8) return contour;
 
-  const count = Math.max(12, Math.ceil(length / 1.65));
+  // 긴 윤곽에는 더 넓은 간격으로 곡선을 맞추고, 점이나 작은 구멍에는 충분한 표본을 남깁니다.
+  const count = Math.max(16, Math.ceil(length / 2.25));
   const points = Array.from({ length: count }, (_, index) => path.getPointAtLength(length * index / count));
   const softened = points.map((point, index) => {
     const previous = points[(index + count - 1) % count];

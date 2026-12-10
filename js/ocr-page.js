@@ -1,3 +1,4 @@
+import { afterPaint } from "./paint.js";
 import { HANDWRITING_CHARACTERS } from "./characters.js";
 
 const dialog = document.querySelector("#ocr-dialog");
@@ -32,8 +33,9 @@ function updateSelection() {
 
 function setBusy(value) {
   busy = value;
+  status.classList.toggle("is-loading", value);
   fileField.disabled = scanButton.disabled = closeButton.disabled = value;
-  review.inert = value;
+  uploadFields.inert = review.inert = value;
   updateSelection();
 }
 
@@ -132,6 +134,7 @@ form.addEventListener("submit", async event => {
   setBusy(true);
   status.textContent = "템플릿에서 글자를 분리하고 있습니다.";
   try {
+    await afterPaint();
     const { scanHandwriting, previewScannedGlyph } = await import("./ocr.js");
     for (const glyph of await scanHandwriting(fileField.files[0])) {
       candidates.set(glyph.character, {
@@ -159,6 +162,7 @@ saveButton.addEventListener("click", async () => {
   setBusy(true);
   status.textContent = "선택한 글자를 저장하고 있습니다.";
   try {
+    await afterPaint();
     await onSave([...selected].map(character => candidates.get(character).glyph));
     dialog.close();
   } catch (error) {
