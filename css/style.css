@@ -279,6 +279,7 @@ body {
 .library-table td:last-child { text-align: right; }
 
 .library-table :is(th, td):last-child { width: 72px; }
+.library-table tbody tr { cursor: pointer; }
 .library-table tr:has(.library-menu[open]), .library-table tbody tr:hover { background: var(--surface-hover); }
 .library-table td a { overflow-wrap: anywhere; }
 
@@ -485,9 +486,10 @@ progress::-moz-progress-bar { background: var(--ink); border-radius: 999px; }
   appearance: none;
   padding-inline: 12px 34px;
   font-size: 13px;
+  cursor: pointer;
   background: var(--surface) url("../assets/img/figma-chevron.svg") no-repeat right 14px center;
 }
-.letter-controls textarea { min-height: 386px; resize: vertical; padding: 12px; font-size: 13px; line-height: 15px; }
+.letter-controls textarea { min-height: 386px; resize: none; padding: 12px; font-size: 13px; line-height: 15px; }
 
 @supports (appearance: base-select) {
   .letter-controls select,
@@ -503,7 +505,7 @@ progress::-moz-progress-bar { background: var(--ink); border-radius: 999px; }
     background: var(--surface);
     box-shadow: var(--menu-shadow);
   }
-  .letter-controls option { min-height: 40px; padding: 10px; border-radius: var(--radius); }
+  .letter-controls option { min-height: 40px; padding: 10px; border-radius: var(--radius); cursor: pointer; }
   .letter-controls option + option { margin-top: 2px; }
   .letter-controls option:is(:checked, :hover, :focus-visible) { background: var(--surface-hover); }
   .letter-controls option::checkmark { display: none; }
@@ -540,20 +542,38 @@ progress::-moz-progress-bar { background: var(--ink); border-radius: 999px; }
 }
 
 .paper-option span {
+  position: relative;
+  container-type: inline-size;
   aspect-ratio: 90 / 82;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background-color: var(--surface);
-  background-origin: content-box;
-  background-clip: content-box;
-  padding: 6px;
+  overflow: hidden;
+  background: var(--surface);
 }
 
 .paper-option.selected span { border-color: var(--ink); }
-.paper-option[data-paper="lined"] span { background-image: repeating-linear-gradient(transparent 0 13px, var(--line) 13px 14px); }
-.paper-option[data-paper="grid"] span {
-  background-image: repeating-linear-gradient(transparent 0 12px, var(--divider) 12px 13px),
-    repeating-linear-gradient(90deg, transparent 0 12px, var(--divider) 12px 13px);
+
+.paper-option[data-paper="lined"] span::before {
+  position: absolute;
+  inset: 21.59cqw 7.95cqw auto;
+  height: 1px;
+  border-radius: 1px;
+  background: var(--line);
+  box-shadow: 0 15.91cqw var(--line), 0 31.82cqw var(--line), 0 47.73cqw var(--line);
+  content: "";
+}
+
+.paper-option[data-paper="grid"] span::before {
+  position: absolute;
+  inset: 6.818cqw;
+  --grid-step: 15.91cqw;
+  --grid-offset: calc(var(--grid-step) / 2);
+  --grid-rule: transparent 0 var(--grid-offset), var(--divider) var(--grid-offset)
+    calc(var(--grid-offset) + 1px), transparent calc(var(--grid-offset) + 1px) var(--grid-step);
+  background:
+    repeating-linear-gradient(var(--grid-rule)),
+    repeating-linear-gradient(90deg, var(--grid-rule));
+  content: "";
 }
 
 .modal {
@@ -688,8 +708,19 @@ label.ocr-glyph:hover { background: var(--surface-hover); }
 .ocr-glyph:has(:checked) { background: var(--surface-hover); box-shadow: inset 0 0 0 1px var(--ink); border-color: var(--ink); }
 .ocr-glyph:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: -2px; }
 .ocr-glyph input { position: absolute; opacity: 0; }
-.ocr-glyph img { width: 100%; height: 36px; object-fit: contain; mix-blend-mode: multiply; }
-.ocr-existing { place-self: center; max-width: 100%; max-height: 36px; opacity: 0.35; }
+.ocr-glyph > span { grid-area: 1 / 1; }
+
+.ocr-glyph > :is(img, .ocr-existing) {
+  grid-area: 2 / 1;
+  place-self: center;
+  width: 100%;
+  height: 36px;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.ocr-glyph > .ocr-existing { opacity: 0.3; }
+.ocr-glyph > img { mix-blend-mode: multiply; }
 .ocr-empty { grid-column: 1 / -1; font-size: 14px; }
 
 .glyph-filters {

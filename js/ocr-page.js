@@ -69,6 +69,11 @@ function renderReview(filter) {
     const caption = document.createElement("span");
     caption.textContent = character;
     item.append(caption);
+    const previous = existing.get(character);
+    if (previous) {
+      previous.classList.add("ocr-existing");
+      item.append(previous);
+    }
     if (candidate) {
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
@@ -83,10 +88,6 @@ function renderReview(filter) {
       preview.alt = "";
       preview.src = candidate.preview;
       item.append(checkbox, preview);
-    } else if (existing.has(character)) {
-      const preview = existing.get(character);
-      preview.className = "ocr-existing";
-      item.append(preview);
     }
     return item;
   }));

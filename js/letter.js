@@ -71,6 +71,7 @@ export function initLetter({ previewId = "preview" } = {}) {
 
   P = new p5((p) => {
     p.setup = () => {
+      p.pixelDensity(Math.max(DOWNLOAD_DENSITY, p.pixelDensity()));
       p.createCanvas(PAPER.width, PAPER.minHeight).parent(previewId);
       p.noLoop();
       applyFont();

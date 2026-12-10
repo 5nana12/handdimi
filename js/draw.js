@@ -207,7 +207,6 @@ async function loadWork() {
   }
   if (uploadId) {
     document.querySelector(".title").textContent = saved.name;
-    document.title = `${saved.name} | HANDDIMI`;
   }
   for (const letter of letters) letterStrokes[letter] = data?.letterStrokes?.[letter] ?? [];
   // 목록에서 누른 글자를 우선 엽니다. 지정된 글자가 없으면 마지막으로 작업한 글자를 엽니다.
