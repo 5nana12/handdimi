@@ -12,8 +12,8 @@
 처리 흐름은 다음과 같습니다.
 
 1. `Canvas`, `ImageData`, 또는 획 좌표(`strokes`)를 받습니다.
-2. 글씨 경계를 찾아 여백을 자르고 흑백 이미지로 정규화합니다.
-3. ImageTracerJS로 글씨 윤곽선을 벡터화합니다.
+2. 글씨 경계를 찾아 잘라낸 뒤 여백과 기준선을 기록합니다. 직접 그린 획은 흑백 이미지로 정규화하고, 템플릿 스캔은 가장자리의 명암을 유지합니다.
+3. ImageTracerJS로 글씨 윤곽선을 벡터화합니다. 템플릿 글자는 2배 해상도에서 이진화한 뒤 윤곽의 작은 계단을 짧은 곡선으로 보정합니다.
 4. opentype.js의 글리프와 Font 객체를 만듭니다.
 5. 실제 OTF `ArrayBuffer`를 생성합니다.
 6. 생성한 버퍼를 다시 열어 글리프와 Unicode 매핑을 검증합니다.
@@ -197,7 +197,9 @@ registerGlyph({
 
 가이드라인까지 같은 Canvas에 그리면 가이드라인도 글씨로 인식될 수 있습니다. 가이드라인은 별도 Canvas나 HTML 요소로 표시하거나, 전달하기 전에 글씨만 남겨야 합니다. 투명 배경과 흰색 배경은 모두 사용할 수 있습니다.
 
-템플릿 스캔을 담당하는 `ocr.js`는 `extractGlyphImageData()`로 정규화한 데이터를 `{ character, normalized, smooth: true }` 형태로 전달합니다. 칸별 미리보기와 OTF 변환은 같은 벡터화 설정을 사용해 스캔 획 가장자리의 작은 굴곡을 완화합니다.
+템플릿 스캔을 담당하는 `ocr.js`는 `extractGlyphImageData(imageData, options)`에 `preserveEdges: true`를 지정해 정규화한 데이터를 `{ character, normalized }` 형태로 전달합니다. `normalized.traceThreshold`에는 추적에 사용할 밝기 기준이 들어갑니다. 칸별 미리보기와 OTF 변환은 모두 `traceImageDataToSvg(normalized.imageData, normalized)`를 호출합니다. 획의 외곽과 안쪽 구멍은 각각의 윤곽을 유지합니다.
+
+직접 그리기 화면은 획 좌표를 저장하고, 전체 보기에서 `getDrawnGlyphs()`로 변환용 데이터를 만듭니다. 화면에 보이는 Chiron GoRound TC 가이드와 안내선은 OTF에 포함되지 않습니다.
 
 ## 4. 글자를 등록하는 방법
 
@@ -294,9 +296,11 @@ const result = convertToOtf({
 
 이 방식에서 `glyphs` 배열에 같은 글자가 여러 번 들어 있으면 마지막 데이터가 사용됩니다.
 
-### 업로드한 폰트에 이어 그리기
+### 가져온 글자와 직접 그린 획 합치기
 
-`readUploadedGlyphs(buffer)`는 업로드 프로젝트의 OTF에서 템플릿 문자에 해당하는 글리프를 읽어 `Map`으로 반환합니다. `font-page.js`는 저장된 작업을 불러온 뒤 다음과 같이 원본과 새 획을 합칩니다.
+템플릿을 가져올 때는 선택한 글자만 원본 OTF에 병합합니다. 선택한 글자의 기존 직접 그리기 기록은 새 글자로 대체되며, 선택하지 않은 글자는 기존 벡터나 획으로 유지됩니다. 윤곽 변환 방식이 바뀌어도 기존 OTF는 저장된 윤곽을 사용합니다. 새 방식의 윤곽을 적용하려면 템플릿을 다시 가져와 해당 글자를 덮어씁니다.
+
+`readUploadedGlyphs(buffer)`는 현재 작업에 포함된 OTF 또는 기존 업로드 작업의 OTF에서 지원 문자에 해당하는 글리프를 읽어 `Map`으로 반환합니다. `font-page.js`는 저장된 작업을 불러온 뒤 다음과 같이 원본과 새 획을 합칩니다.
 
 ```javascript
 const uploadedGlyphs = readUploadedGlyphs(project.buffer);
@@ -348,7 +352,7 @@ console.log(result.report.isCompleteAlphabet);    // 52자 완성 여부
 
 ## 7. 다운로드 담당자가 변환 결과를 받는 방법
 
-현재 `font-page.js`는 `exportNamedFont()`의 반환값을 `file.js`의 `downloadFont(result, displayName)`에 전달합니다. 편지 쓰기에서는 결과의 `buffer`를 Data URL로 바꿔 표시 이름과 함께 세션에 저장합니다.
+현재 `font-page.js`는 로딩 상태를 표시한 뒤 `exportNamedFont()`를 호출합니다. 반환값을 `file.js`의 `downloadFont(result, displayName)`에 전달합니다. 편지 쓰기에서는 결과의 `buffer`를 Data URL로 바꿔 표시 이름과 함께 세션에 저장합니다.
 
 ### 방법 A: 반환값을 직접 전달 — 권장
 
@@ -479,7 +483,7 @@ const otfArrayBuffer = convertedFont.buffer;
 
 글자 객체에 실제 그리기 데이터 또는 유효한 `normalized` 데이터가 없는 경우입니다.
 
-### `글씨 픽셀을 찾지 못했습니다.`
+### `Canvas가 비어 있습니다. 글자를 먼저 그려 주세요.`
 
 Canvas가 비어 있거나 글씨 색상이 배경과 구분되지 않는 경우입니다. 전달 직전 Canvas에 실제 글씨가 남아 있는지 확인해야 합니다.
 
@@ -499,13 +503,14 @@ Canvas가 비어 있거나 글씨 색상이 배경과 구분되지 않는 경우
 | `convertToOtf(options)` | 등록 글자 또는 전달한 배열을 원본 글리프와 병합해 OTF로 변환하고 검증 |
 | `exportNamedFont(displayName, glyphs, importedGlyphs)` | 표시 이름에 맞는 설치용 이름으로 OTF 생성 |
 | `readUploadedGlyphs(buffer)` | OTF에서 템플릿 문자에 해당하는 원본 글리프 읽기 |
-| `drawUploadedGlyph(context, glyph, metrics)` | 폭, 기준선, 대문자 높이 정보에 맞춰 원본 글리프 그리기 |
+| `drawUploadedGlyph(context, glyph, { width }, { top, bottom })` | 캔버스 너비와 글자별 위·아래 경계에 맞춰 원본 글리프 그리기 |
 | `getClearedUploadedLetters(data, originalLetters)` | 원본을 지운 문자 집합 확인 |
 | `getDrawnGlyphs(data, uploadedGlyphs)` | 저장된 추가 획을 OTF 변환용 글리프 배열로 변환 |
 | `convertGlyphsToOtf(options)` | `convertToOtf()`와 동일한 별칭 |
 | `createAndValidateFont(options)` | 저수준 변환·검증 함수 |
-| `extractGlyphImageData(imageData, options)` | 글씨 경계 추출과 흑백 정규화 |
-| `traceImageDataToSvg(imageData, { smooth = false } = {})` | 정규화된 이미지를 SVG 윤곽선으로 변환합니다. `smooth: true`이면 스캔 획의 작은 굴곡을 완화합니다. |
+| `extractGlyphImageData(imageData, options)` | 글씨 경계와 기준선 정규화. `preserveEdges: true`이면 원본 명암과 `traceThreshold`를 유지합니다. |
+| `traceImageDataToSvg(imageData, { traceThreshold } = {})` | 정규화된 이미지를 SVG 윤곽으로 변환합니다. `traceThreshold`가 있으면 템플릿 획의 작은 계단을 곡선으로 보정합니다. |
+| `matchTemplateGlyphScale(glyphs)` | 같은 템플릿에서 추출한 글자에 공통 배율을 적용해 상대적인 크기와 획 굵기 비율을 유지합니다. |
 | `parseSvgPathData(pathData)` | SVG 경로를 벡터 명령으로 파싱 |
 
 ES module은 `ENGLISH_LETTERS`, `UPPERCASE_LETTERS`, `LOWERCASE_LETTERS`, `HANDWRITING_PUNCTUATION`도 내보냅니다. 전체 목록인 `HANDWRITING_CHARACTERS`와 숫자 목록인 `DIGITS`는 `characters.js`에서 가져옵니다.
