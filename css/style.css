@@ -175,10 +175,11 @@ body {
   white-space: nowrap;
 }
 
+.start-viewport { overflow: clip; }
+
 .start-page {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
   container-type: inline-size;
   max-width: 1440px;
   min-height: max(100dvh, min(69.45vw, 1000px));
@@ -227,9 +228,34 @@ body {
 .start-line {
   position: absolute;
   top: 25.56cqw;
-  left: -1.53%;
-  width: 103.75%;
+  left: calc(50% - 51.53vw);
+  width: 103.75vw;
   height: auto;
+  max-height: 36.45cqw;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .start-page-reveal:has(svg.start-line) {
+    --start-line-duration: 1.2s;
+  }
+
+  .start-page-reveal .start-line path {
+    animation: start-line-draw var(--start-line-duration) ease-in-out both;
+  }
+
+  .start-page-reveal:has(svg.start-line) :is(.start-brand, .start-paper) {
+    animation: start-content-fade 1.2s ease-out both;
+  }
+}
+
+@keyframes start-line-draw {
+  from { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  to { stroke-dasharray: 1; stroke-dashoffset: 0; }
+}
+
+@keyframes start-content-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .start-paper {

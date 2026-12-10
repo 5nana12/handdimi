@@ -8,7 +8,19 @@
   document.addEventListener("DOMContentLoaded", async () => {
     const intro = document.querySelector(".start-intro");
     const page = document.querySelector(".start-page");
+    const lineImage = page.querySelector(".start-line");
     const controller = new AbortController();
+    let startLine;
+    fetch(lineImage.src, { signal: controller.signal })
+      .then(response => response.ok ? response.text() : "")
+      .then(markup => {
+        const svg = new DOMParser().parseFromString(markup, "image/svg+xml").documentElement;
+        if (svg.namespaceURI !== "http://www.w3.org/2000/svg" || svg.localName !== "svg") return;
+        svg.setAttribute("class", "start-line");
+        svg.querySelector("path")?.setAttribute("pathLength", "1");
+        startLine = svg;
+      })
+      .catch(() => {});
     let frame;
     let hold;
     let finished = false;
@@ -22,6 +34,7 @@
       controller.abort();
       motion.removeEventListener("change", onMotionChange);
       intro.hidden = true;
+      if (startLine && !motion.matches) lineImage.replaceWith(startLine);
       page.classList.add("start-page-reveal");
       document.documentElement.classList.remove("has-start-intro");
     }
