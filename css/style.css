@@ -215,9 +215,18 @@ body {
   margin-top: 5.5cqw;
   font-size: 22px;
   font-weight: 500;
+  text-decoration: none;
 }
 
-.start-link:hover { text-decoration: underline; }
+@media (prefers-reduced-motion: no-preference) {
+  .start-link,
+  .start-link img {
+    transition: transform 180ms ease-out;
+  }
+
+  .start-link:is(:hover, :focus-visible) { transform: translateX(3px); }
+  .start-link:is(:hover, :focus-visible) img { transform: translateX(2px); }
+}
 
 .start-art {
   position: absolute;
