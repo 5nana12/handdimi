@@ -60,7 +60,7 @@ python3 -m http.server 8000
 
 | 파일 | 역할 |
 | --- | --- |
-| [index.html](index.html), [start-page.js](js/start-page.js), [favicon.svg](favicon.svg) | 시작 화면, 탭 아이콘, 로고와 화면 전체 곡선 애니메이션 |
+| [index.html](index.html), [start-page.js](js/start-page.js), [favicon.svg](favicon.svg) | 시작 화면, 탭 아이콘, 곡선 선 드로잉 애니메이션 |
 | [file.html](file.html), [file-page.js](js/file-page.js) | 내 폰트 목록, 작업 열기·생성·이름 변경·삭제 |
 | [draw.html](draw.html), [draw-page.js](js/draw-page.js), [draw.js](js/draw.js) | 글자별 캔버스, 획 편집과 저장 |
 | [font.html](font.html), [font-page.js](js/font-page.js) | 글자 미리보기와 분류 필터, OTF 다운로드와 편지 화면 연결 |
