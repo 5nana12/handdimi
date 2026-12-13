@@ -1,5 +1,6 @@
 <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-<path d="M3.58008 23.6777C5.5633 28.3073 15.4833 28.968 15.4833 23.6777C15.4833 19.7112 8.20847 22.3564 10.193 19.048C11.5169 16.8003 14.162 17.7267 16.8072 15.7422" pathLength="1" stroke="#262626" stroke-width="2.32258" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1">
+<path d="M3.58008 23.6777C5.5633 28.3073 15.4833 28.968 15.4833 23.6777C15.4833 19.7112 8.20847 22.3564 10.193 19.048C11.5169 16.8003 14.162 17.7267 16.8072 15.7422" pathLength="1" stroke="#262626" stroke-width="2.32258" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 2">
+<animate attributeName="opacity" values="0;1;1" keyTimes="0;0.02;1" calcMode="discrete" dur="1.8s" repeatCount="indefinite"/>
 <animate attributeName="stroke-dashoffset" values="1;0;0" dur="1.8s" repeatCount="indefinite" keyTimes="0;0.75;1"/>
 </path>
 <g>

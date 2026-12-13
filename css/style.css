@@ -160,7 +160,7 @@ body {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [role="status"].is-loading::before { background-image: url("../assets/img/handdimi-intro.svg?v=3"); }
+  [role="status"].is-loading::before { background-image: url("../assets/img/handdimi-intro.svg?v=4"); }
 }
 
 .sr-only {
