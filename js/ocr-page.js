@@ -149,7 +149,7 @@ form.addEventListener("submit", async event => {
         preview: `data:image/svg+xml,${encodeURIComponent(previewScannedGlyph(glyph))}`,
       });
     }
-    selected = new Set(candidates.keys());
+    selected = new Set([...candidates.keys()].filter(character => !existing.has(character)));
     status.textContent = "";
     title.textContent = "글자 확인하기";
     closeButton.textContent = "이전";
