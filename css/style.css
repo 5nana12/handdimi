@@ -112,6 +112,8 @@ body {
   line-height: 19px;
 }
 
+.dialog .field:not([hidden]) + [role="status"]:not(:empty) { margin-top: 8px; }
+
 .sr-only {
   position: absolute;
   width: 1px;

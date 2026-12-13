@@ -206,17 +206,17 @@ window.addEventListener("pageshow", event => {
   // 이전에 취소했던 이름과 오류를 지워, 창을 열 때마다 placeholder만 표시합니다.
 newButton.addEventListener("click", () => {
   form.reset();
-  nameField.setCustomValidity("");
   document.querySelector("#new-font-status").textContent = "";
   dialog.showModal();
 });
 document.querySelector("#cancel-new-font").addEventListener("click", () => dialog.close());
-nameField.addEventListener("input", () => nameField.setCustomValidity(""));
+nameField.addEventListener("input", () => document.querySelector("#new-font-status").textContent = "");
+renameInput.addEventListener("input", () => document.querySelector("#project-status").textContent = "");
 function getProjectName() {
   const name = nameField.value.trim();
   if (!name) {
-    nameField.setCustomValidity("폰트 이름을 입력해 주세요");
-    nameField.reportValidity();
+    nameField.focus();
+    document.querySelector("#new-font-status").textContent = "폰트 이름을 입력해 주세요";
     return null;
   }
   return name;

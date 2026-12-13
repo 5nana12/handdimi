@@ -8,6 +8,7 @@ const uploadFields = document.querySelector("#ocr-upload-fields");
 const fileField = document.querySelector("#ocr-file");
 const fileName = document.querySelector("#ocr-file-name");
 const status = document.querySelector("#ocr-status");
+const fileError = document.querySelector("#ocr-file-error");
 const review = document.querySelector("#ocr-review");
 const filters = document.querySelector("#ocr-filters");
 const grid = document.querySelector("#ocr-glyphs");
@@ -43,7 +44,7 @@ function showUpload() {
   candidates.clear();
   selected.clear();
   visibleCandidates = [];
-  status.textContent = "";
+  status.textContent = fileError.textContent = "";
   fileName.textContent = fileField.files[0]?.name ?? "선택된 파일 없음";
   title.textContent = "템플릿 올리기";
   closeButton.textContent = "취소";
@@ -126,12 +127,17 @@ dialog.addEventListener("cancel", event => {
 });
 fileField.addEventListener("change", () => {
   fileName.textContent = fileField.files[0]?.name ?? "선택된 파일 없음";
-  status.textContent = "";
+  status.textContent = fileError.textContent = "";
 });
 
 form.addEventListener("submit", async event => {
   event.preventDefault();
-  if (busy || !review.hidden || !fileField.files.length) return;
+  if (busy || !review.hidden) return;
+  if (!fileField.files.length) {
+    fileField.focus();
+    fileError.textContent = "작성한 템플릿 파일을 선택해 주세요";
+    return;
+  }
   setBusy(true);
   status.textContent = "글자를 나누고 있어요";
   try {

@@ -39,7 +39,7 @@
   </main>
 
   <dialog class="dialog" id="ocr-dialog" aria-labelledby="ocr-title">
-    <form id="ocr-form">
+    <form id="ocr-form" novalidate>
       <h2 id="ocr-title">템플릿 올리기</h2>
       <div id="ocr-upload-fields">
         <label class="field" for="ocr-file">작성한 템플릿
@@ -50,6 +50,7 @@
           </span>
           <small id="ocr-file-help" class="sr-only">한 페이지 PDF 또는 PNG, JPG, WebP 이미지 · 최대 20 MB</small>
         </label>
+        <p id="ocr-file-error" role="status"></p>
         <div class="template-links">
           <p>빈 템플릿</p>
           <div class="button-row">
