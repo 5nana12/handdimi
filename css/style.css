@@ -357,7 +357,7 @@ progress::-moz-progress-bar { background: var(--ink); border-radius: 999px; }
 
 .dialog::backdrop { background: var(--dialog-backdrop); }
 .dialog h2 { margin-bottom: 25px; font-size: 24px; line-height: 35px; }
-.dialog .field { line-height: 19px; gap: 7px; }
+.dialog .field { font-size: 12px; line-height: 19px; gap: 8px; }
 .dialog .field input:focus { outline: none; border-color: var(--ink); }
 .field :is(input, select, textarea):focus-visible { outline: none; border-color: var(--ink); }
 .dialog input::placeholder { color: var(--inactive); }
@@ -625,7 +625,7 @@ progress::-moz-progress-bar { background: var(--ink); border-radius: 999px; }
   .dialog { padding: 20px; }
 }
 
-.template-links { margin-top: 25px; font-size: 13px; line-height: 19px; }
+.template-links { margin-top: 25px; font-size: 12px; line-height: 19px; }
 .dialog .template-links .button-row { margin-top: 8px; }
 .template-links .btn { flex: 1; padding-inline: 8px; }
 .file-picker {
@@ -633,6 +633,7 @@ progress::-moz-progress-bar { background: var(--ink); border-radius: 999px; }
   display: flex;
   align-items: stretch;
   min-height: 48px;
+  font-size: 13px;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: var(--radius);
