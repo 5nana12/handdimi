@@ -89,7 +89,7 @@ function renderReview(filter) {
   if (!characters.length) {
     const empty = document.createElement("p");
     empty.className = "ocr-empty";
-    empty.textContent = "이 분류에 가져올 글자가 없어요.";
+    empty.textContent = filter === "new" ? "새 글자가 없어요" : "이미 있는 글자가 없어요";
     grid.append(empty);
   }
   grid.scrollTop = 0;
