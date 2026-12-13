@@ -1,16 +1,17 @@
 import { p5 } from "./main.js";
 import { continueWork, decodeProjectFont, loadUploadedFont, saveUploadedWork } from "./file.js";
 import { DIGITS, ENGLISH_LETTERS, HANDWRITING_CHARACTERS, LEGACY_PUNCTUATION, measureGuideLetter } from "./characters.js";
+import { GLYPH_REFERENCE, referenceYToCanvas } from "./glyph-metrics.js";
 
 const CANVAS_WIDTH = 1118;
 const CANVAS_HEIGHT = 420;
 const PEN_SIZE = 18;
 const HISTORY_LIMIT = 50;
 
-const CAP_Y = 78;
-const MID_Y = 166;
-const BASELINE_Y = 254;
-const BOTTOM_Y = 342;
+const CAP_Y = referenceYToCanvas(GLYPH_REFERENCE.capLine, CANVAS_HEIGHT);
+const MID_Y = referenceYToCanvas(GLYPH_REFERENCE.midLine, CANVAS_HEIGHT);
+const BASELINE_Y = referenceYToCanvas(GLYPH_REFERENCE.baseline, CANVAS_HEIGHT);
+const BOTTOM_Y = referenceYToCanvas(GLYPH_REFERENCE.bottomLine, CANVAS_HEIGHT);
 const GUIDE_LETTER_COLOR = "rgb(235 235 235)";
 const GUIDE_LETTER_WEIGHT = 18;
 

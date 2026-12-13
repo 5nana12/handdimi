@@ -2,6 +2,7 @@ import { afterPaint } from "./paint.js";
 import { continueWork, decodeProjectFont, downloadFont, encodeProjectFont, loadUploadedFont, updateUploadedFont } from "./file.js";
 import { exportNamedFont, getClearedUploadedLetters, getDrawnGlyphs, getGlyphs, readUploadedGlyphs, registerGlyphs } from "./font.js";
 import { CHARACTER_GROUPS, HANDWRITING_CHARACTERS } from "./characters.js";
+import { GLYPH_REFERENCE } from "./glyph-metrics.js";
 
 const grid = document.querySelector("#glyph-grid");
 const filters = document.querySelector("#glyph-filters");
@@ -76,7 +77,7 @@ function createGlyphPreview(record, original) {
   // 글자별로 꽉 채우면 c와 o처럼 키가 작은 글자의 획만 굵어 보입니다.
   const size = 200;
   const em = 110;
-  const baselineY = size * 0.6;
+  const baselineY = size * GLYPH_REFERENCE.baseline / GLYPH_REFERENCE.height;
   canvas.width = canvas.height = size;
   canvas.classList.add("glyph-preview-at-scale");
   const context = canvas.getContext("2d");

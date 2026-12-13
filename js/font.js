@@ -5,6 +5,7 @@ import {
 import {
   ENGLISH_LETTERS, HANDWRITING_CHARACTERS, HANDWRITING_PUNCTUATION, LOWERCASE_LETTERS, UPPERCASE_LETTERS,
 } from "./characters.js";
+import { GLYPH_REFERENCE } from "./glyph-metrics.js";
 
 export { ENGLISH_LETTERS, HANDWRITING_PUNCTUATION, LOWERCASE_LETTERS, UPPERCASE_LETTERS };
 
@@ -37,14 +38,14 @@ if (typeof imageTracer?.imagedataToSVG !== "function") {
   throw new Error("ImageTracerJS를 불러오지 못했어요");
 }
 
-export const CAP_LINE_UNITS = 720;
+export const CAP_LINE_UNITS = GLYPH_REFERENCE.capHeightUnits;
 
 const FONT_METRICS = Object.freeze({
-  unitsPerEm: 1000,
+  unitsPerEm: GLYPH_REFERENCE.unitsPerEm,
   ascender: 800,
-  descender: -200,
+  descender: -GLYPH_REFERENCE.descenderUnits,
   topLimit: 760,
-  bottomLimit: -160,
+  bottomLimit: -GLYPH_REFERENCE.descenderUnits,
   sideBearing: 60,
   maximumInkWidth: 880,
   spaceWidth: 300,
