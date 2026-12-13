@@ -682,7 +682,7 @@ progress::-moz-progress-bar { background: var(--ink); border-radius: 999px; }
 }
 label.ocr-glyph { cursor: pointer; }
 label.ocr-glyph:hover { background: var(--surface-hover); }
-.ocr-glyph:has(:checked) { background: var(--surface-hover); box-shadow: inset 0 0 0 1px var(--ink); border-color: var(--ink); }
+.ocr-glyph:has(:checked) { background: var(--surface-hover); border-color: var(--ink); }
 .ocr-glyph:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: -2px; }
 .ocr-glyph input { position: absolute; opacity: 0; }
 .ocr-glyph > span { grid-area: 1 / 1; }
