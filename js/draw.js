@@ -1,16 +1,18 @@
 import { p5 } from "./main.js";
 import { continueWork, decodeProjectFont, loadUploadedFont, saveUploadedWork } from "./file.js";
-import { DIGITS, ENGLISH_LETTERS, HANDWRITING_CHARACTERS, GUIDE_LETTER_FONT, LEGACY_PUNCTUATION, measureGuideLetter } from "./characters.js";
+import { DIGITS, ENGLISH_LETTERS, HANDWRITING_CHARACTERS, LEGACY_PUNCTUATION, measureGuideLetter } from "./characters.js";
 
 const CANVAS_WIDTH = 1118;
 const CANVAS_HEIGHT = 420;
 const PEN_SIZE = 18;
 const HISTORY_LIMIT = 50;
 
-const CAP_Y = 62;
-const BASELINE_Y = 299;
-const GUIDE_LETTER_COLOR = 235;
-const ROUNDED_GUIDE_FONT = "Chiron GoRound TC";
+const CAP_Y = 78;
+const MID_Y = 166;
+const BASELINE_Y = 254;
+const BOTTOM_Y = 342;
+const GUIDE_LETTER_COLOR = "rgb(235 235 235)";
+const GUIDE_LETTER_WEIGHT = 18;
 
 // 목록에서 선택한 글자와 업로드 ID를 읽고, 전체 보기에서도 같은 폰트를 열도록 연결합니다.
 const params = new URLSearchParams(location.search);
@@ -47,22 +49,16 @@ function remember() {
   if (steps.length > HISTORY_LIMIT) steps.shift();
 }
 
-let uploadedLetterLayouts;
-let roundedLetterLayouts;
-let guideFont = GUIDE_LETTER_FONT;
-
 const sketch = (p) => {
   p.setup = () => {
     p.pixelDensity(2);
     const canvas = p.createCanvas(CANVAS_WIDTH, CANVAS_HEIGHT);
     const box = document.getElementById("canvas-box");
     box.style.setProperty("--draw-cap-line", `${100 * CAP_Y / CANVAS_HEIGHT}%`);
+    box.style.setProperty("--draw-mid-line", `${100 * MID_Y / CANVAS_HEIGHT}%`);
     box.style.setProperty("--draw-baseline", `${100 * BASELINE_Y / CANVAS_HEIGHT}%`);
+    box.style.setProperty("--draw-bottom-line", `${100 * BOTTOM_Y / CANVAS_HEIGHT}%`);
     canvas.parent(box);
-    uploadedLetterLayouts = measureGuideLetterLayouts(p, GUIDE_LETTER_FONT);
-    roundedLetterLayouts = guideFont === GUIDE_LETTER_FONT
-      ? uploadedLetterLayouts
-      : measureGuideLetterLayouts(p, guideFont);
   };
 
   p.draw = () => {
@@ -71,7 +67,7 @@ const sketch = (p) => {
     const original = visibleUpload();
     if (original) {
       drawUploadedGlyph(p.drawingContext, original, { width: CANVAS_WIDTH },
-        uploadedLetterLayouts.get(currentLetter()));
+        guideLayout());
     }
 
     p.stroke(34);
@@ -125,9 +121,9 @@ const sketch = (p) => {
   }
 };
 
-function measureGuideLetterLayouts(p, font) {
-  const guide = { baseline: BASELINE_Y, capHeight: BASELINE_Y - CAP_Y };
-  return new Map(letters.map(letter => [letter, measureGuideLetter(p.drawingContext, letter, guide, font)]));
+function guideLayout() {
+  const guide = { baseline: BASELINE_Y, capHeight: BASELINE_Y - CAP_Y, strokeWidth: PEN_SIZE };
+  return measureGuideLetter(currentLetter(), guide);
 }
 
 // 기본 가이드 글자를 유지하고 업로드한 모양은 그 위에 검은 획으로 표시합니다.
@@ -138,18 +134,16 @@ function visibleUpload() {
 
 function drawGuideLetter(p) {
   const context = p.drawingContext;
-  p.push();
-  context.beginPath();
-  context.rect(0, CAP_Y, CANVAS_WIDTH, BASELINE_Y - CAP_Y);
-  context.clip();
-  p.noStroke();
-  p.fill(GUIDE_LETTER_COLOR);
-  const { size, y } = roundedLetterLayouts.get(currentLetter());
-  p.textFont(guideFont);
-  p.textSize(size);
-  p.textAlign(p.CENTER, p.BASELINE);
-  p.text(currentLetter(), CANVAS_WIDTH / 2, y);
-  p.pop();
+  const { width, path, unit, origin } = guideLayout();
+  context.save();
+  context.translate((CANVAS_WIDTH - width) / 2, origin);
+  context.scale(unit, unit);
+  context.lineWidth = GUIDE_LETTER_WEIGHT / unit;
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.strokeStyle = GUIDE_LETTER_COLOR;
+  context.stroke(new Path2D(path));
+  context.restore();
 }
 
 function drawStroke(p, stroke) {
@@ -209,6 +203,15 @@ async function loadWork() {
     document.querySelector(".title").textContent = saved.name;
   }
   for (const letter of letters) letterStrokes[letter] = data?.letterStrokes?.[letter] ?? [];
+  if (data?.capHeight && (data.capHeight !== BASELINE_Y - CAP_Y || data.baseline !== BASELINE_Y)) {
+    const ratio = (BASELINE_Y - CAP_Y) / data.capHeight;
+    for (const letter of letters) {
+      letterStrokes[letter] = letterStrokes[letter].map(stroke => stroke.map(({ x, y }) => ({
+        x: Math.round(CANVAS_WIDTH / 2 + (x - CANVAS_WIDTH / 2) * ratio),
+        y: Math.round(BASELINE_Y + (y - data.baseline) * ratio),
+      })));
+    }
+  }
   // 목록에서 누른 글자를 우선 엽니다. 지정된 글자가 없으면 마지막으로 작업한 글자를 엽니다.
   // 글자 번호만 저장한 이전 작업은 당시 문자 순서로 번호를 해석합니다.
   const legacyOrder = uploadId ? legacyLetters.filter(letter => !uploadedGlyphs.has(letter)) : legacyLetters;
@@ -305,9 +308,6 @@ try {
   if (!letters.length) {
     location.replace(OVERVIEW_PAGE);
   } else {
-    // 가이드의 크기를 재기 전에 실제로 렌더링할 글꼴을 불러옵니다.
-    const faces = await document.fonts.load(`100px "${ROUNDED_GUIDE_FONT}"`, letters.join("")).catch(() => []);
-    if (faces.length) guideFont = ROUNDED_GUIDE_FONT;
     updateScreen();
     ready = true;
     document.querySelector(".info").removeAttribute("data-loading");

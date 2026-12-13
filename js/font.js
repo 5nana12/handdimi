@@ -301,6 +301,7 @@ export function extractGlyphImageData(sourceImageData, options = {}) {
     padding,
     baseline,
     maximumScale: options.maximumScale,
+    fixedScale: options.fixedScale,
     ...(options.preserveEdges ? { traceThreshold: threshold } : {}),
     sourceWidth: width,
     sourceHeight: height,
@@ -734,7 +735,9 @@ function calculateGlyphTransform(normalized) {
   const widthScale = FONT_METRICS.maximumInkWidth / normalized.bounds.width;
   const maximumScale = Number.isFinite(normalized.maximumScale) && normalized.maximumScale > 0
     ? normalized.maximumScale : Infinity;
-  const scale = Math.min(topScale, bottomScale, widthScale, maximumScale);
+  const scale = normalized.fixedScale > 0
+    ? Math.min(normalized.fixedScale, widthScale)
+    : Math.min(topScale, bottomScale, widthScale, maximumScale);
 
   if (!Number.isFinite(scale) || scale <= 0) {
     throw new Error("글리프 크기를 폰트 좌표로 정규화하지 못했습니다.");
@@ -844,6 +847,7 @@ function prepareGlyphRecord(input) {
     threshold: input.threshold,
     padding: input.padding,
     maximumScale: input.maximumScale,
+    fixedScale: input.fixedScale,
   });
 
   return {
@@ -992,19 +996,17 @@ export function getDrawnGlyphs(data, uploadedGlyphs = new Map()) {
     .map(([character, strokes]) => {
       const { width, height, baseline, strokeWidth, capHeight } = data;
       const original = uploadedGlyphs.get(character);
+      const fixedScale = FONT_METRICS.topLimit / (capHeight + strokeWidth / 2);
       if (original) {
         const imageData = imageDataFromStrokes(strokes, width, height, strokeWidth,
           context => {
             // 덧그린 획을 내보낼 때도 편집 화면과 같은 위치에 업로드 글자를 합성합니다.
-            const guide = measureGuideLetter(context, character, data);
+            const guide = measureGuideLetter(character, data);
             drawUploadedGlyph(context, original, data, guide);
           });
-        return { character, imageData, baseline, maximumScale: FONT_METRICS.topLimit / capHeight };
+        return { character, imageData, baseline, fixedScale };
       }
-      return {
-        character, strokes, width, height, baseline, strokeWidth,
-        maximumScale: /^[A-Z0-9]$/.test(character) ? undefined : FONT_METRICS.topLimit / capHeight,
-      };
+      return { character, strokes, width, height, baseline, strokeWidth, fixedScale };
     });
 }
 
