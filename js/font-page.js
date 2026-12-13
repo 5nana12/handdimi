@@ -52,7 +52,7 @@ function setConverting(value) {
 
 async function convertFont(useFont) {
   if (converting || !hasGlyphs) return;
-  status.textContent = "손글씨를 폰트로 변환하고 있습니다.";
+  status.textContent = "폰트를 만들고 있어요";
   setConverting(true);
   try {
     await afterPaint();
@@ -68,7 +68,7 @@ async function convertFont(useFont) {
 
 download.addEventListener("click", () => convertFont((result, name) => {
   downloadFont(result, name);
-  status.textContent = `설치 후 폰트 이름: ${result.familyName}`;
+  status.textContent = `설치하면 '${result.familyName}'로 표시돼요`;
 }));
 
 function createGlyphPreview(record, original) {
@@ -136,13 +136,13 @@ write.addEventListener("click", () => convertFont(async ({ buffer }, familyName)
   const url = await new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.addEventListener("load", () => resolve(reader.result));
-    reader.addEventListener("error", () => reject(new Error("편지에 사용할 폰트를 읽지 못했습니다.")));
+    reader.addEventListener("error", () => reject(new Error("편지에 사용할 폰트를 읽지 못했어요")));
     reader.readAsDataURL(new Blob([buffer], { type: "font/otf" }));
   });
   try {
     sessionStorage.setItem("handdimi-letter-font", JSON.stringify({ familyName, url }));
   } catch {
-    throw new Error("편지에 사용할 폰트를 저장하지 못했습니다.");
+    throw new Error("편지에 사용할 폰트를 저장하지 못했어요");
   }
   const params = new URLSearchParams({ font: "custom" });
   if (uploadId) params.set("upload", uploadId);
@@ -192,10 +192,10 @@ uploadButton.addEventListener("click", async () => {
       }
       data = nextData;
       showProject(buffer);
-      status.textContent = `${selected.length}자를 가져왔습니다.`;
+      status.textContent = `${selected.length}자를 가져왔어요`;
     });
   } catch {
-    status.textContent = "템플릿 올리기 화면을 열지 못했습니다.";
+    status.textContent = "템플릿 올리기 화면을 열지 못했어요";
   } finally {
     uploadButton.disabled = false;
   }
@@ -205,7 +205,7 @@ try {
   let buffer;
   if (uploadId) {
     const project = await loadUploadedFont(uploadId);
-    if (!project) throw new Error("업로드한 폰트를 찾지 못했습니다.");
+    if (!project) throw new Error("업로드한 폰트를 찾지 못했어요");
     fontName = project.name;
     data = project.data;
     buffer = project.buffer;
@@ -219,5 +219,5 @@ try {
 } catch {
   projectLoaded = false;
   renderGlyphs();
-  status.textContent = "저장된 손글씨를 불러오지 못했습니다.";
+  status.textContent = "저장된 손글씨를 불러오지 못했어요";
 }

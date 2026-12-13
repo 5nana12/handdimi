@@ -39,13 +39,13 @@ export function downloadFont(result, fileName = result?.familyName ?? "Handdimi"
   const buffer = result instanceof ArrayBuffer ? result : result?.buffer;
 
   if (!(buffer instanceof ArrayBuffer) || buffer.byteLength < 4) {
-    throw new Error("다운로드할 폰트 데이터가 없습니다.");
+    throw new Error("다운로드할 폰트 데이터가 없어요");
   }
 
   const header = new Uint8Array(buffer, 0, 4);
 
   if (String.fromCharCode(...header) !== "OTTO") {
-    throw new Error("올바른 OTF 폰트 파일이 아닙니다.");
+    throw new Error("올바른 OTF 폰트 파일이 아니에요");
   }
 
   const name = String(fileName)
@@ -95,7 +95,7 @@ export async function continueWork(action = "load", data) {
       transaction.oncomplete = () => resolve(result);
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(
-        transaction.error ?? new Error("작업 저장소 접근이 중단되었습니다.")
+        transaction.error ?? new Error("작업 저장소 접근이 중단됐어요")
       );
 
       if (action === "save") {
@@ -138,7 +138,7 @@ async function accessUploadedFonts(mode, operation) {
       const transaction = db.transaction("uploaded-fonts", mode);
       const result = operation(transaction.objectStore("uploaded-fonts"));
       transaction.oncomplete = () => resolve(result());
-      transaction.onabort = () => reject(transaction.error ?? new Error("업로드한 폰트 저장소에 접근하지 못했습니다."));
+      transaction.onabort = () => reject(transaction.error ?? new Error("업로드한 폰트 저장소에 접근하지 못했어요"));
     });
   } finally {
     db.close();

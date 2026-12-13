@@ -49,7 +49,7 @@ async function renderPdf(file, canvas) {
 
   try {
     const pdf = await task.promise;
-    if (pdf.numPages !== 1) throw new Error("한 페이지 PDF를 선택해 주세요.");
+    if (pdf.numPages !== 1) throw new Error("한 페이지 PDF를 선택해 주세요");
     const page = await pdf.getPage(1);
     const natural = page.getViewport({ scale: 1 });
     assertPageRatio(natural.width, natural.height);
@@ -67,13 +67,13 @@ async function renderPdf(file, canvas) {
 
 function assertPageRatio(width, height) {
   if (Math.abs(width / height / (pageWidth / pageHeight) - 1) > 0.035) {
-    throw new Error("템플릿 전체를 페이지 가장자리에 맞춰 세로로 스캔해 주세요.");
+    throw new Error("템플릿 전체를 페이지 가장자리에 맞춰 세로로 스캔해 주세요");
   }
 }
 
 async function renderTemplate(file) {
   if (!file.size || file.size > fileLimit) {
-    throw new Error("비어 있지 않은 20 MB 이하의 파일을 선택해 주세요.");
+    throw new Error("비어 있지 않은 20 MB 이하의 파일을 선택해 주세요");
   }
   const canvas = makeCanvas(pageWidth, pageHeight);
   if (file.type === "application/pdf" || /\.pdf$/i.test(file.name)) {
@@ -81,7 +81,7 @@ async function renderTemplate(file) {
   } else {
     if (!/\.(png|jpe?g|webp)$/i.test(file.name) &&
         !/^image\/(png|jpeg|webp)$/.test(file.type)) {
-      throw new Error("PDF, PNG, JPG 또는 WebP 파일을 선택해 주세요.");
+      throw new Error("PDF, PNG, JPG 또는 WebP 파일을 선택해 주세요");
     }
     const bitmap = await createImageBitmap(file);
     try {
@@ -147,7 +147,7 @@ function readCells(context) {
   const { data } = context.getImageData(0, 0, pageWidth, pageHeight);
   if (matchesGrid(data, currentGrid)) return readGrid(context, currentGrid);
   if (!matchesGrid(data, legacyGrid)) {
-    throw new Error("템플릿의 표를 찾지 못했습니다. 페이지 전체가 보이는 PDF 또는 스캔 이미지를 올려 주세요.");
+    throw new Error("템플릿의 표를 찾지 못했어요. 페이지 전체가 보이게 올려 주세요");
   }
 
   const glyphs = readGrid(context, legacyGrid);
@@ -187,7 +187,7 @@ export function previewScannedGlyph(glyph) {
 
 export async function scanHandwriting(file) {
   const glyphs = readCells(await renderTemplate(file));
-  if (!glyphs.length) throw new Error("템플릿에서 손글씨를 찾지 못했습니다. 라벨 아래에 검은색으로 써 주세요.");
+  if (!glyphs.length) throw new Error("손글씨를 찾지 못했어요. 라벨 아래에 검은색으로 써 주세요");
   matchTemplateGlyphScale(glyphs);
   return glyphs;
 }

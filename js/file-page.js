@@ -35,7 +35,7 @@ async function openProject(project, nextArchive, destination = "./draw.html") {
     location.href = destination;
   } catch {
     const error = dialog.open ? document.querySelector("#new-font-status") : status;
-    error.textContent = "작업을 열 수 없습니다. 브라우저 저장 공간을 확인해 주세요.";
+    error.textContent = "작업을 열 수 없어요. 브라우저 저장 공간을 확인해 주세요";
     switching = false;
   }
 }
@@ -80,7 +80,7 @@ projectForm.addEventListener("submit", async event => {
   const name = renameInput.value.trim();
   if (rename && !name) {
     renameInput.focus();
-    document.querySelector("#project-status").textContent = "폰트 이름을 입력해 주세요.";
+    document.querySelector("#project-status").textContent = "폰트 이름을 입력해 주세요";
     return;
   }
   switching = confirmButton.disabled = true;
@@ -102,7 +102,7 @@ projectForm.addEventListener("submit", async event => {
     }
     location.reload();
   } catch {
-    document.querySelector("#project-status").textContent = "변경 사항을 저장하지 못했습니다.";
+    document.querySelector("#project-status").textContent = "변경 사항을 저장하지 못했어요";
     switching = confirmButton.disabled = false;
     document.querySelector("#cancel-project").disabled = false;
   }
@@ -147,7 +147,7 @@ function appendProject(project, index) {
       const cleared = getClearedUploadedLetters(project.data, original);
       setProgress(progressCell, new Set([...written, ...original.filter(letter => !cleared.has(letter))]).size);
     }).catch(() => {
-      status.textContent = "저장된 업로드 폰트의 글자 목록을 읽지 못했습니다.";
+      status.textContent = "저장된 업로드 폰트의 글자 목록을 읽지 못했어요";
     });
   }
   setProgress(progressCell, completed);
@@ -215,7 +215,7 @@ nameField.addEventListener("input", () => nameField.setCustomValidity(""));
 function getProjectName() {
   const name = nameField.value.trim();
   if (!name) {
-    nameField.setCustomValidity("폰트 이름을 입력해 주세요.");
+    nameField.setCustomValidity("폰트 이름을 입력해 주세요");
     nameField.reportValidity();
     return null;
   }
@@ -246,5 +246,5 @@ try {
   document.querySelector("#font-library").hidden = false;
   newButton.disabled = false;
 } catch {
-  status.textContent = "저장된 폰트 목록을 불러오지 못했습니다.";
+  status.textContent = "저장된 폰트 목록을 불러오지 못했어요";
 }

@@ -184,7 +184,7 @@ async function saveWork() {
     document.querySelector("#draw-status").textContent = "";
     return true;
   } catch (error) {
-    document.querySelector("#draw-status").textContent = "작업을 저장하지 못했습니다. 다시 시도해 주세요.";
+    document.querySelector("#draw-status").textContent = "작업을 저장하지 못했어요. 다시 시도해 주세요";
     console.error("임시저장 실패:", error);
     return false;
   }
@@ -194,7 +194,7 @@ async function saveWork() {
 // 두 경우 모두 저장된 획을 복원하고, 업로드 폰트에서는 원본 글리프도 함께 불러옵니다.
 async function loadWork() {
   const saved = uploadId ? await loadUploadedFont(uploadId) : await continueWork("load");
-  if (uploadId && !saved) throw new Error("업로드한 폰트를 찾지 못했습니다.");
+  if (uploadId && !saved) throw new Error("업로드한 폰트를 찾지 못했어요");
   const data = saved?.data;
   // 목록에서 연 업로드 폰트와 현재 작업에 추가한 템플릿을 같은 방식으로 표시합니다.
   templateFont = data?.templateFont;
@@ -316,7 +316,7 @@ try {
 } catch (error) {
   // 불러오기에 실패하면 화면에 오류를 표시하고, 빈 캔버스가 기존 작업을 덮어쓰지 않도록
   // 그리기 화면을 시작하지 않습니다. 전체 보기와 폰트 목록으로는 돌아갈 수 있습니다.
-  document.querySelector("#draw-status").textContent = "이 폰트의 그리기 작업을 열지 못했습니다.";
+  document.querySelector("#draw-status").textContent = "이 폰트의 그리기 작업을 열지 못했어요";
   document.querySelector("footer").hidden = true;
   document.querySelector(".draw-guides").hidden = true;
   document.getElementById("btn-overview").onclick = () => location.href = OVERVIEW_PAGE;

@@ -133,7 +133,7 @@ form.addEventListener("submit", async event => {
   event.preventDefault();
   if (busy || !review.hidden || !fileField.files.length) return;
   setBusy(true);
-  status.textContent = "템플릿에서 글자를 분리하고 있습니다.";
+  status.textContent = "글자를 나누고 있어요";
   try {
     await afterPaint();
     const { scanHandwriting, previewScannedGlyph } = await import("./ocr.js");
@@ -151,7 +151,7 @@ form.addEventListener("submit", async event => {
     review.hidden = saveButton.hidden = false;
     renderReview("all");
   } catch (error) {
-    status.textContent = error.message || "파일을 읽지 못했습니다.";
+    status.textContent = error.message || "파일을 읽지 못했어요";
   } finally {
     setBusy(false);
     if (!review.hidden) filters.firstElementChild.focus();
@@ -161,13 +161,13 @@ form.addEventListener("submit", async event => {
 saveButton.addEventListener("click", async () => {
   if (busy || !selected.size) return;
   setBusy(true);
-  status.textContent = "선택한 글자를 저장하고 있습니다.";
+  status.textContent = "글자를 저장하고 있어요";
   try {
     await afterPaint();
     await onSave([...selected].map(character => candidates.get(character).glyph));
     dialog.close();
   } catch (error) {
-    status.textContent = error.message || "글자를 저장하지 못했습니다.";
+    status.textContent = error.message || "글자를 저장하지 못했어요";
   } finally {
     setBusy(false);
   }

@@ -51,6 +51,6 @@ if (customFont) {
     const { familyName, url } = JSON.parse(sessionStorage.getItem("handdimi-letter-font"));
     await addHandwritingFont(url, familyName);
   } catch {
-    document.querySelector("#letter-status").textContent = "내 폰트를 불러오지 못해 기본 폰트를 표시합니다.";
+    document.querySelector("#letter-status").textContent = "내 폰트를 못 불러와 기본 폰트로 보여드려요";
   }
 }

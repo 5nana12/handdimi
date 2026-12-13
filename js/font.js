@@ -30,11 +30,11 @@ const imageTracer = typeof imageTracerCandidate?.imagedataToSVG === "function"
   : new imageTracerCandidate();
 
 if (!opentype?.Path || !opentype?.Glyph || !opentype?.Font || !opentype?.parse) {
-  throw new Error("opentype.js를 불러오지 못했습니다.");
+  throw new Error("opentype.js를 불러오지 못했어요");
 }
 
 if (typeof imageTracer?.imagedataToSVG !== "function") {
-  throw new Error("ImageTracerJS를 불러오지 못했습니다.");
+  throw new Error("ImageTracerJS를 불러오지 못했어요");
 }
 
 const FONT_METRICS = Object.freeze({
@@ -91,7 +91,7 @@ function assertSupportedCharacter(value) {
   const character = String(value ?? "").trim();
   if (!/^[A-Za-z0-9]$/.test(character) &&
       (character.length !== 1 || !HANDWRITING_PUNCTUATION.includes(character))) {
-    throw new Error("영문, 숫자 또는 템플릿에 있는 문장부호 한 글자를 사용해 주세요.");
+    throw new Error("영문, 숫자 또는 템플릿에 있는 문장부호 한 글자를 사용해 주세요");
   }
   return character;
 }
@@ -260,7 +260,7 @@ export function extractGlyphImageData(sourceImageData, options = {}) {
   }
 
   if (maxX < minX || maxY < minY) {
-    throw new Error("Canvas가 비어 있습니다. 글자를 먼저 그려 주세요.");
+    throw new Error("캔버스가 비어 있어요. 글자를 먼저 그려 주세요");
   }
 
   const contentWidth = maxX - minX + 1;
@@ -858,7 +858,7 @@ function prepareGlyphRecord(input) {
 }
 
 function notifyGlyphChange() {
-  setStatus("글자 또는 폰트 정보가 바뀌었습니다. 다시 생성·검증해 주세요.");
+  setStatus("글자 또는 폰트 정보가 바뀌었어요. 폰트를 다시 만들어 주세요");
 }
 
 /* --------------------------------------------------------------------------
@@ -1159,7 +1159,7 @@ export function createAndValidateFont(options = {}) {
   const records = [...merged.values()].sort((left, right) => left.unicode - right.unicode);
 
   if (records.length === 0) {
-    throw new Error("폰트로 만들 글자가 없습니다.");
+    throw new Error("폰트로 만들 글자가 없어요");
   }
 
   const glyphs = [createNotdefGlyph(), createSpaceGlyph()];
@@ -1262,7 +1262,7 @@ window.addEventListener("handdimi:glyphs-ready", (event) => {
   try {
     const incoming = event.detail?.glyphs;
     registerGlyphs(incoming, { replace: event.detail?.replace === true });
-    setStatus(`글자 ${incoming.length}자를 그리기 화면에서 전달받았습니다.`, "success");
+    setStatus(`글자 ${incoming.length}자를 그리기 화면에서 받았어요`, "success");
   } catch (error) {
     setStatus(error.message, "error");
   }
