@@ -69,11 +69,6 @@ function renderReview(filter) {
     const caption = document.createElement("span");
     caption.textContent = character;
     item.append(caption);
-    const previous = existing.get(character);
-    if (previous) {
-      previous.classList.add("ocr-existing");
-      item.append(previous);
-    }
     if (candidate) {
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";

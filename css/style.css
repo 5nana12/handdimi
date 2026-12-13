@@ -714,7 +714,7 @@ label.ocr-glyph:hover { background: var(--surface-hover); }
 .ocr-glyph input { position: absolute; opacity: 0; }
 .ocr-glyph > span { grid-area: 1 / 1; }
 
-.ocr-glyph > :is(img, .ocr-existing) {
+.ocr-glyph > img {
   grid-area: 2 / 1;
   place-self: center;
   width: 100%;
@@ -723,9 +723,6 @@ label.ocr-glyph:hover { background: var(--surface-hover); }
   pointer-events: none;
 }
 
-.ocr-glyph > .ocr-existing { opacity: 0.3; }
-.ocr-glyph:has(> input:not(:checked)) > .ocr-existing { opacity: 1; }
-.ocr-glyph > input:not(:checked) ~ img { opacity: 0.3; }
 .ocr-glyph > img { mix-blend-mode: multiply; }
 .ocr-empty { grid-column: 1 / -1; font-size: 14px; }
 

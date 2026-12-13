@@ -174,8 +174,7 @@ uploadButton.addEventListener("click", async () => {
   try {
     const { openHandwritingUpload } = await import("./ocr-page.js");
     const records = new Map(getGlyphs().map(record => [record.character, record]));
-    const existing = new Map([...new Set([...uploadedGlyphs.keys(), ...records.keys()])]
-      .map(character => [character, createGlyphPreview(records.get(character), uploadedGlyphs.get(character))]));
+    const existing = new Set([...uploadedGlyphs.keys(), ...records.keys()]);
     openHandwritingUpload(existing, async selected => {
       // 선택한 글자만 원본 OTF에 병합합니다. 같은 글자의 기존 획도 비워야 새 글자가 그대로 표시됩니다.
       const { buffer } = exportNamedFont(fontName, selected, uploadedGlyphs);
