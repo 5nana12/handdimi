@@ -255,9 +255,15 @@ body {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  img.start-line { animation: start-line-reveal 0s 2s both; }
   .start-line.is-drawing path {
     animation: start-line-draw 1.2s ease-in-out both;
   }
+}
+
+@keyframes start-line-reveal {
+  from { visibility: hidden; }
+  to { visibility: visible; }
 }
 
 @keyframes start-line-draw {
