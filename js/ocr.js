@@ -1,5 +1,5 @@
 import { DIGITS, ENGLISH_LETTERS, HANDWRITING_CHARACTERS, LEGACY_PUNCTUATION } from "./characters.js";
-import { exportNamedFont, extractGlyphImageData, matchTemplateGlyphScale, traceImageDataToSvg } from "./font.js";
+import { CAP_LINE_UNITS, exportNamedFont, extractGlyphImageData, matchTemplateGlyphScale, traceImageDataToSvg } from "./font.js";
 import { loadPdfRenderer } from "./main.js";
 
 const pageWidth = 1654;
@@ -13,6 +13,7 @@ const currentGrid = {
   rows: [210, 373, 536, 699, 862, 1025, 1187, 1350, 1512, 1675, 1838, 2001, 2164],
   labels: [237, 401, 564, 727, 889, 1052, 1214, 1377, 1540, 1703, 1866, 2028],
   baselineOffset: 35,
+  capHeight: 71,
 };
 // 이전에 내려받은 8열 템플릿도 읽을 수 있도록 좌표를 보관했습니다.
 const legacyGrid = {
@@ -131,14 +132,15 @@ function hasHorizontalLine(data, edge) {
 }
 
 // A칸에 B 모양을 써도 A로 저장되도록 칸 위치로 문자를 배정합니다.
-function readGrid(context, { characters, columns, rows, labels, baselineOffset }) {
+function readGrid(context, { characters, columns, rows, labels, baselineOffset, capHeight }) {
+  const fixedScale = capHeight ? CAP_LINE_UNITS / capHeight : undefined;
   const columnCount = columns.length - 1;
   return characters.flatMap((character, index) => {
     const row = Math.floor(index / columnCount);
     const column = index % columnCount;
     const bottom = rows[row + 1];
     return readCell(context, character, columns[column], columns[column + 1],
-      labels[row], bottom, bottom - baselineOffset);
+      labels[row], bottom, bottom - baselineOffset, fixedScale);
   });
 }
 
@@ -157,12 +159,26 @@ function readCells(context) {
   return glyphs;
 }
 
+function eraseEdgeLines({ data, width, height }, threshold) {
+  const erase = offsets => {
+    const dark = offsets.filter(offset => brightness(data, offset) < threshold).length;
+    if (dark > offsets.length * 0.6) {
+      for (const offset of offsets) data[offset] = data[offset + 1] = data[offset + 2] = 255;
+    }
+  };
+  for (let edge = 0; edge < 6; edge += 1) {
+    for (const y of [edge, height - 1 - edge]) erase(Array.from({ length: width }, (_, x) => (y * width + x) * 4));
+    for (const x of [edge, width - 1 - edge]) erase(Array.from({ length: height }, (_, y) => (y * width + x) * 4));
+  }
+}
+
 // 인쇄된 라벨과 테두리를 제외하고 실제 획이 있는 칸만 추출합니다.
-function readCell(context, character, left, right, top, bottom, baseline) {
-  const margin = 7;
+function readCell(context, character, left, right, top, bottom, baseline, fixedScale) {
+  const margin = 3;
   const y = top + margin;
   const imageData = context.getImageData(left + margin, y, right - left - 2 * margin, bottom - top - 2 * margin);
   const threshold = 155;
+  eraseEdgeLines(imageData, threshold);
   let ink = 0;
   for (let offset = 0; offset < imageData.data.length; offset += 4) {
     if (brightness(imageData.data, offset) < threshold) ink += 1;
@@ -170,18 +186,18 @@ function readCell(context, character, left, right, top, bottom, baseline) {
   if (ink < 12) return [];
 
   const normalized = extractGlyphImageData(imageData, {
-    baseline: baseline - y, threshold, padding: 8, maximumScale: 7, preserveEdges: true,
+    baseline: baseline - y, threshold, padding: 8, maximumScale: 7, fixedScale, preserveEdges: true,
   });
   return [{ character, normalized }];
 }
 
 export function previewScannedGlyph(glyph) {
-  const { imageData, baseline, maximumScale } = glyph.normalized;
+  const { imageData, baseline, maximumScale, fixedScale } = glyph.normalized;
   const svg = traceImageDataToSvg(imageData, glyph.normalized);
   // 모든 미리보기에서 같은 크기의 칸과 기준선을 사용합니다.
-  const size = 1000 / maximumScale;
+  const size = fixedScale ? 1000 / fixedScale * 200 / 140 : 1000 / maximumScale;
   const left = (imageData.width - size) / 2;
-  const top = baseline - 0.8 * size;
+  const top = baseline - (fixedScale ? 0.72 : 0.8) * size;
   return svg.replace(/viewBox="[^"]*"/, `viewBox="${left} ${top} ${size} ${size}"`);
 }
 

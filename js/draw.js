@@ -67,7 +67,7 @@ const sketch = (p) => {
     const original = visibleUpload();
     if (original) {
       drawUploadedGlyph(p.drawingContext, original, { width: CANVAS_WIDTH },
-        guideLayout());
+        { baseline: BASELINE_Y, capHeight: BASELINE_Y - CAP_Y });
     }
 
     p.stroke(34);
@@ -122,7 +122,7 @@ const sketch = (p) => {
 };
 
 function guideLayout() {
-  const guide = { baseline: BASELINE_Y, capHeight: BASELINE_Y - CAP_Y, strokeWidth: PEN_SIZE };
+  const guide = { baseline: BASELINE_Y, capHeight: BASELINE_Y - CAP_Y };
   return measureGuideLetter(currentLetter(), guide);
 }
 

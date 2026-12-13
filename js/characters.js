@@ -20,16 +20,13 @@ export const CHARACTER_GROUPS = Object.freeze([
 export const HANDWRITING_CHARACTERS = Object.freeze([...ENGLISH_LETTERS, ...DIGITS, ...HANDWRITING_PUNCTUATION]);
 
 
-// 회색 가이드와 업로드 글자를 같은 글자별 기준으로 배치합니다.
-export function measureGuideLetter(character, { baseline, capHeight, strokeWidth }) {
-  const [width, path, top = 0, bottom = 200] = GUIDE_GLYPHS[character];
+export function measureGuideLetter(character, { baseline, capHeight }) {
+  const [width, path] = GUIDE_GLYPHS[character];
   const unit = capHeight / 200;
   return {
     width: width * unit,
     path,
     unit,
     origin: baseline - capHeight,
-    top: baseline + (top - 200) * unit - strokeWidth / 2,
-    bottom: baseline + (bottom - 200) * unit + strokeWidth / 2,
   };
 }

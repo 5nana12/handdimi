@@ -3,7 +3,7 @@ import {
   opentype as opentypeModule,
 } from "./main.js";
 import {
-  ENGLISH_LETTERS, HANDWRITING_CHARACTERS, HANDWRITING_PUNCTUATION, LOWERCASE_LETTERS, UPPERCASE_LETTERS, measureGuideLetter,
+  ENGLISH_LETTERS, HANDWRITING_CHARACTERS, HANDWRITING_PUNCTUATION, LOWERCASE_LETTERS, UPPERCASE_LETTERS,
 } from "./characters.js";
 
 export { ENGLISH_LETTERS, HANDWRITING_PUNCTUATION, LOWERCASE_LETTERS, UPPERCASE_LETTERS };
@@ -36,6 +36,8 @@ if (!opentype?.Path || !opentype?.Glyph || !opentype?.Font || !opentype?.parse) 
 if (typeof imageTracer?.imagedataToSVG !== "function") {
   throw new Error("ImageTracerJS를 불러오지 못했어요");
 }
+
+export const CAP_LINE_UNITS = 720;
 
 const FONT_METRICS = Object.freeze({
   unitsPerEm: 1000,
@@ -736,7 +738,7 @@ function calculateGlyphTransform(normalized) {
   const maximumScale = Number.isFinite(normalized.maximumScale) && normalized.maximumScale > 0
     ? normalized.maximumScale : Infinity;
   const scale = normalized.fixedScale > 0
-    ? Math.min(normalized.fixedScale, widthScale)
+    ? normalized.fixedScale
     : Math.min(topScale, bottomScale, widthScale, maximumScale);
 
   if (!Number.isFinite(scale) || scale <= 0) {
@@ -971,15 +973,12 @@ export function readUploadedGlyphs(buffer) {
   }));
 }
 
-// 템플릿의 여백 때문에 작아진 글자도 가이드 높이에 맞추고, 가로세로 비율은 유지합니다.
-export function drawUploadedGlyph(context, glyph, { width }, { top, bottom }) {
-  const { x1, x2, y1, y2 } = glyph.getBoundingBox();
-  const scale = Math.min((bottom - top) / Math.max(1, y2 - y1), width / Math.max(1, x2 - x1));
-  if (scale <= 0) return;
+export function drawUploadedGlyph(context, glyph, { width }, { baseline, capHeight }) {
+  const { x1, x2 } = glyph.getBoundingBox();
+  const scale = capHeight / CAP_LINE_UNITS;
 
   context.save();
-  glyph.draw(context, width / 2 - (x1 + x2) * scale / 2, bottom + y1 * scale,
-    FONT_METRICS.unitsPerEm * scale);
+  glyph.draw(context, width / 2 - (x1 + x2) * scale / 2, baseline, FONT_METRICS.unitsPerEm * scale);
   context.restore();
 }
 
@@ -996,13 +995,12 @@ export function getDrawnGlyphs(data, uploadedGlyphs = new Map()) {
     .map(([character, strokes]) => {
       const { width, height, baseline, strokeWidth, capHeight } = data;
       const original = uploadedGlyphs.get(character);
-      const fixedScale = FONT_METRICS.topLimit / (capHeight + strokeWidth / 2);
+      const fixedScale = CAP_LINE_UNITS / capHeight;
       if (original) {
         const imageData = imageDataFromStrokes(strokes, width, height, strokeWidth,
           context => {
             // 덧그린 획을 내보낼 때도 편집 화면과 같은 위치에 업로드 글자를 합성합니다.
-            const guide = measureGuideLetter(character, data);
-            drawUploadedGlyph(context, original, data, guide);
+            drawUploadedGlyph(context, original, data, data);
           });
         return { character, imageData, baseline, fixedScale };
       }

@@ -73,18 +73,25 @@ download.addEventListener("click", () => convertFont((result, name) => {
 
 function createGlyphPreview(record, original) {
   const canvas = document.createElement("canvas");
+  // 글자별로 꽉 채우면 c와 o처럼 키가 작은 글자의 획만 굵어 보입니다.
+  const size = 200;
+  const em = 110;
+  const baselineY = size * 0.6;
+  canvas.width = canvas.height = size;
+  canvas.classList.add("glyph-preview-at-scale");
+  const context = canvas.getContext("2d");
   if (record) {
-    const { imageData } = record.normalized;
-    canvas.width = imageData.width;
-    canvas.height = imageData.height;
-    canvas.getContext("2d").putImageData(imageData, 0, 0);
+    const { imageData, baseline, fixedScale } = record.normalized;
+    const source = document.createElement("canvas");
+    source.width = imageData.width;
+    source.height = imageData.height;
+    source.getContext("2d").putImageData(imageData, 0, 0);
+    const scale = fixedScale * em / 1000;
+    context.drawImage(source, (size - source.width * scale) / 2, baselineY - baseline * scale,
+      source.width * scale, source.height * scale);
   } else {
-    // 글자별로 꽉 채우면 c와 o처럼 키가 작은 글자의 획만 굵어 보입니다.
     const { x1, x2 } = original.getBoundingBox();
-    const size = 200;
-    canvas.width = canvas.height = size;
-    canvas.classList.add("glyph-preview-at-scale");
-    original.draw(canvas.getContext("2d"), size * (0.5 - (x1 + x2) / 2000), size * 0.8, size);
+    original.draw(context, size / 2 - em * (x1 + x2) / 2000, baselineY, em);
   }
   canvas.setAttribute("aria-hidden", "true");
   return canvas;
