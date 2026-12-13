@@ -1,9 +1,12 @@
 import { DIGITS, ENGLISH_LETTERS, HANDWRITING_CHARACTERS, LEGACY_PUNCTUATION } from "./characters.js";
 import { CAP_LINE_UNITS, exportNamedFont, extractGlyphImageData, matchTemplateGlyphScale, traceImageDataToSvg } from "./font.js";
+import { glyphMetricsAtHeight } from "./glyph-metrics.js";
 import { loadPdfRenderer } from "./main.js";
 
 const pageWidth = 1654;
 const pageHeight = 2339;
+// 현재 템플릿의 글자 영역 높이를 공통 기준 비율로 OCR 좌표에 변환합니다.
+const currentTemplateMetrics = glyphMetricsAtHeight(106);
 
 // Pixel coordinates after rendering the full page at pageWidth × pageHeight.
 // 현재 7열 × 12행 양식의 칸 경계와 라벨 위치를 지정했습니다.
@@ -12,8 +15,8 @@ const currentGrid = {
   columns: [70, 286, 502, 718, 934, 1150, 1367, 1583],
   rows: [210, 373, 536, 699, 862, 1025, 1187, 1350, 1512, 1675, 1838, 2001, 2164],
   labels: [237, 401, 564, 727, 889, 1052, 1214, 1377, 1540, 1703, 1866, 2028],
-  baselineOffset: 35,
-  capHeight: 71,
+  baselineOffset: currentTemplateMetrics.baselineOffset,
+  capHeight: currentTemplateMetrics.capHeight,
 };
 // 이전에 내려받은 8열 템플릿도 읽을 수 있도록 좌표를 보관했습니다.
 const legacyGrid = {

@@ -76,7 +76,9 @@ function createGlyphPreview(record, original) {
   const canvas = document.createElement("canvas");
   // 글자별로 꽉 채우면 c와 o처럼 키가 작은 글자의 획만 굵어 보입니다.
   const size = 200;
-  const em = 110;
+  // Figma 기준 글자 높이를 미리보기 캔버스에 맞춘 뒤 폰트 em 단위로 바꿉니다.
+  const em = size * GLYPH_REFERENCE.capHeight / GLYPH_REFERENCE.height
+    * GLYPH_REFERENCE.unitsPerEm / GLYPH_REFERENCE.capHeightUnits;
   const baselineY = size * GLYPH_REFERENCE.baseline / GLYPH_REFERENCE.height;
   canvas.width = canvas.height = size;
   canvas.classList.add("glyph-preview-at-scale");

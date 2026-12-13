@@ -16,3 +16,12 @@ export const GLYPH_REFERENCE = Object.freeze({
 export function referenceYToCanvas(y, canvasHeight) {
   return y * canvasHeight / GLYPH_REFERENCE.height;
 }
+
+// 다른 좌표계에서도 기준선과 글자 높이의 비율을 유지합니다.
+export function glyphMetricsAtHeight(height) {
+  const referenceHeight = GLYPH_REFERENCE.bottomLine - GLYPH_REFERENCE.capLine;
+  return {
+    capHeight: Math.round(height * GLYPH_REFERENCE.capHeight / referenceHeight),
+    baselineOffset: Math.round(height * (GLYPH_REFERENCE.bottomLine - GLYPH_REFERENCE.baseline) / referenceHeight),
+  };
+}
