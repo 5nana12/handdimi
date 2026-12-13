@@ -13,6 +13,7 @@ const review = document.querySelector("#ocr-review");
 const filters = document.querySelector("#ocr-filters");
 const grid = document.querySelector("#ocr-glyphs");
 const selection = document.querySelector("#ocr-selection");
+const selectAllButton = document.querySelector("#ocr-select-all");
 const scanButton = document.querySelector("#scan-handwriting");
 const saveButton = document.querySelector("#save-ocr-font");
 const closeButton = document.querySelector("#cancel-ocr");
@@ -26,8 +27,9 @@ let visibleCandidates = [];
 // 선택 여부는 탭을 바꿔도 유지하고, 선택 수는 현재 탭의 글자만 집계합니다.
 function updateSelection() {
   const visibleSelected = visibleCandidates.filter(character => selected.has(character)).length;
-  selection.textContent = `${visibleSelected} / ${visibleCandidates.length}자 선택`;
-  // 분류별 개수는 탭에, 실제로 저장할 총 글자 수는 가져오기 버튼에 표시합니다.
+  selection.textContent = `${visibleCandidates.length}자 중 ${visibleSelected}자 선택`;
+  selectAllButton.hidden = !visibleCandidates.length;
+  selectAllButton.textContent = visibleSelected === visibleCandidates.length ? "전체 해제" : "전체 선택";
   saveButton.textContent = selected.size ? `${selected.size}자 가져오기` : "가져오기";
   saveButton.disabled = busy || !selected.size;
 }
@@ -53,12 +55,9 @@ function showUpload() {
 }
 
 function renderReview(filter) {
-  const existingCount = [...candidates.keys()].filter(character => existing.has(character)).length;
-  const counts = { all: candidates.size, new: candidates.size - existingCount, existing: existingCount };
   for (const button of filters.children) {
     const group = button.dataset.filter;
     button.setAttribute("aria-pressed", String(group === filter));
-    button.querySelector("[data-count]").textContent = counts[group];
   }
   const characters = filter === "all" ? HANDWRITING_CHARACTERS :
     [...candidates.keys()].filter(character => existing.has(character) === (filter === "existing"));
@@ -114,6 +113,15 @@ export function openHandwritingUpload(existingCharacters, handleSave) {
 filters.addEventListener("click", event => {
   const button = event.target.closest("[data-filter]");
   if (button) renderReview(button.dataset.filter);
+});
+selectAllButton.addEventListener("click", () => {
+  const checked = visibleCandidates.some(character => !selected.has(character));
+  for (const character of visibleCandidates) {
+    if (checked) selected.add(character);
+    else selected.delete(character);
+  }
+  for (const checkbox of grid.querySelectorAll("input")) checkbox.checked = checked;
+  updateSelection();
 });
 closeButton.addEventListener("click", () => {
   if (review.hidden) dialog.close();

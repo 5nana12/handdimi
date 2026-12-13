@@ -660,12 +660,39 @@ progress::-moz-progress-bar { background: var(--ink); border-radius: 999px; }
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 8px;
-  height: min(45vh, 330px);
+  height: min(45vh, 301px);
+  padding-right: 8px;
   align-content: start;
   overflow-y: auto;
   scrollbar-gutter: stable;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) var(--surface-hover);
+}
+
+.ocr-glyphs::-webkit-scrollbar { width: 4px; }
+.ocr-glyphs::-webkit-scrollbar-track { border-radius: 2px; background: var(--surface-hover); }
+.ocr-glyphs::-webkit-scrollbar-thumb { border-radius: 2px; background: var(--line); }
+
+@supports not selector(::-webkit-scrollbar) {
+  .ocr-glyphs { scrollbar-width: thin; scrollbar-color: var(--line) var(--surface-hover); }
+}
+
+.ocr-toolbar {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 19px;
+}
+
+#ocr-select-all {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 25%;
+  cursor: pointer;
 }
 
 .ocr-glyph {
@@ -697,6 +724,8 @@ label.ocr-glyph:hover { background: var(--surface-hover); }
 }
 
 .ocr-glyph > .ocr-existing { opacity: 0.3; }
+.ocr-glyph:has(> input:not(:checked)) > .ocr-existing { opacity: 1; }
+.ocr-glyph > input:not(:checked) ~ img { opacity: 0.3; }
 .ocr-glyph > img { mix-blend-mode: multiply; }
 .ocr-empty { grid-column: 1 / -1; font-size: 14px; }
 
@@ -705,10 +734,7 @@ label.ocr-glyph:hover { background: var(--surface-hover); }
   margin-bottom: 24px;
 }
 .overview-page > .glyph-filters { margin-top: 48px; }
-.dialog #ocr-filters { justify-content: flex-start; margin-top: 0; margin-bottom: 16px; }
-#ocr-filters .btn { gap: 4px; }
-#ocr-filters [data-count] { color: var(--subtle); }
-#ocr-filters [aria-pressed="true"] [data-count] { color: var(--inactive); }
+.dialog #ocr-filters { justify-content: flex-start; margin-top: 0; margin-bottom: 14px; }
 #cancel-ocr { min-width: 74px; }
 #ocr-dialog:has(#ocr-review:not([hidden])) #cancel-ocr { min-width: 88px; }
 #ocr-form > .button-row { margin-top: 32px; }
