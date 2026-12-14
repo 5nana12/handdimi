@@ -123,7 +123,7 @@ const sketch = (p) => {
 
   function addPoint(x, y) {
     x = p.constrain(x, DRAW_LEFT, DRAW_RIGHT);
-    y = p.constrain(y, 0, CANVAS_HEIGHT);
+    y = p.constrain(y, PEN_SIZE / 2, CANVAS_HEIGHT - PEN_SIZE / 2);
 
     const last = currentStroke[currentStroke.length - 1];
     if (last && p.dist(last.x, last.y, x, y) < 2) return;
