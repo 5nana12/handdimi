@@ -14,15 +14,15 @@ import { p5, opentype } from "./main.js"; // ← 메인 모듈 파일명이 다�
 // Figma의 다운로드 규격에 맞춰 미리보기와 PNG에 같은 편지지 크기를 적용합니다.
 const PAPER = {
   width: 952,
-  minHeight: 643,
+  height: 643,
+  rows: 7,
   marginX: 40,       // 줄/격자 좌우 여백
   textX: 50,         // 글자 시작 x
-  firstLine: 115,    // 첫 줄 y
-  lineGap: 46,       // 줄 간격
-  gridSize: 23,      // 격자 한 칸 (lineGap의 절반)
-  bottomPad: 60,
-  fontSize: 32,
-  baselineOffset: 8  // 글자를 줄보다 살짝 위로
+  firstLine: 124,    // 첫 줄 y
+  lineGap: 66,       // 줄 간격
+  gridSize: 33,      // 격자 한 칸 (lineGap의 절반)
+  fontSize: 36,
+  baselineOffset: 20 // 글자를 줄보다 살짝 위로
 };
 
 const COLORS = {
@@ -72,15 +72,11 @@ export function initLetter({ previewId = "preview" } = {}) {
   P = new p5((p) => {
     p.setup = () => {
       p.pixelDensity(Math.max(DOWNLOAD_DENSITY, p.pixelDensity()));
-      p.createCanvas(PAPER.width, PAPER.minHeight).parent(previewId);
+      p.createCanvas(PAPER.width, PAPER.height).parent(previewId);
       p.noLoop();
       applyFont();
     };
-    p.draw = () => {
-      const layout = makeLayout(p);
-      if (p.height !== layout.height) p.resizeCanvas(PAPER.width, layout.height);
-      drawLetter(p, layout, true);
-    };
+    p.draw = () => drawLetter(p);
   });
   return P;
 }
@@ -229,11 +225,14 @@ function sanitize(str) {
 function onTextInput() {
   const el = ui.textarea;
   const caret = el.selectionStart;
-  const before = sanitize(el.value.slice(0, caret)); // 커서 위치 유지
-  const clean = sanitize(el.value);
+  let position = sanitize(el.value.slice(0, caret)).length; // 커서 위치 유지
+  let clean = sanitize(el.value);
+  if (clean.length > state.text.length && !fitsPaper(clean)) {
+    ({ text: clean, position } = trimToPaper(state.text, clean));
+  }
   if (clean !== el.value) {
     el.value = clean;
-    el.setSelectionRange(before.length, before.length);
+    el.setSelectionRange(position, position);
   }
   state.text = clean;
   P?.redraw();
@@ -305,51 +304,61 @@ function wrapText(g, text, maxW) {
   return rows;
 }
 
-function makeLayout(g) {
+function textArea() {
+  const left = state.paper === "grid" ? 58 : PAPER.textX;
+  return { left, width: 847 };
+}
+
+function layoutRows(g) {
   setInk(g);
-  const maxW = PAPER.width - PAPER.textX - PAPER.marginX;
-  const rows = wrapText(g, state.text, maxW);
+  return wrapText(g, state.text, textArea().width);
+}
 
-  let used = rows.length;
-  while (used > 0 && rows[used - 1] === "") used--; // 끝의 빈 줄 제외
+function fitsPaper(text) {
+  setInk(P);
+  return wrapText(P, text, textArea().width).length <= PAPER.rows;
+}
 
-  const contentBottom = PAPER.firstLine + Math.max(used - 1, 0) * PAPER.lineGap;
-  // 줄 높이 단위로 편지지를 늘려 줄노트와 격자의 간격을 유지합니다.
-  const extraRows = Math.max(0, Math.ceil(
-    (contentBottom + PAPER.lineGap + PAPER.bottomPad - PAPER.minHeight) / PAPER.lineGap
-  ));
-  const height = PAPER.minHeight + extraRows * PAPER.lineGap;
-  return { rows, height };
+function trimToPaper(previous, next) {
+  let start = 0;
+  while (start < previous.length && previous[start] === next[start]) start++;
+  let end = 0;
+  while (end < previous.length - start && previous.at(-1 - end) === next.at(-1 - end)) end++;
+  const head = next.slice(0, start);
+  const tail = next.slice(next.length - end);
+  const added = Array.from(next.slice(start, next.length - end));
+  while (added.length && !fitsPaper(head + added.join("") + tail)) added.pop();
+  const kept = head + added.join("");
+  return { text: kept + tail, position: kept.length };
 }
 
 // =========================================================
 //  그리기 (미리보기·다운로드 공용)
 // =========================================================
-function drawLetter(g, layout, preview = false) {
+function drawLetter(g) {
   g.background(COLORS.paper);
-  drawPaper(g, layout.height, preview);
-  drawText(g, layout.rows, preview);
+  drawPaper(g);
+  drawText(g, layoutRows(g).slice(0, PAPER.rows));
 }
 
-function drawPaper(g, h, preview) {
+function drawPaper(g) {
   const left = PAPER.marginX;
   const right = PAPER.width - PAPER.marginX;
   g.strokeWeight(1);
 
   if (state.paper === "lined") {
-    const bottom = Math.max(529, h - PAPER.minHeight + 529);
+    const bottom = PAPER.firstLine + (PAPER.rows - 1) * PAPER.lineGap;
     g.stroke(COLORS.line);
     for (let y = PAPER.firstLine; y <= bottom; y += PAPER.lineGap) {
-      const lineY = y + (preview ? -1.5 : 0.5);
-      g.line(left, lineY, right, lineY);
+      g.line(left, y + 0.5, right, y + 0.5);
     }
   } else if (state.paper === "grid") {
     const s = PAPER.gridSize;
-    // 23px 간격으로 38열과 24행을 만들고, 끝선까지 그려 마지막 칸을 닫습니다.
-    const gridLeft = 39;
-    const gridRight = gridLeft + 38 * s;
-    const top = 46;
-    const bottom = top + (24 + Math.floor((h - PAPER.minHeight) / s)) * s;
+    // 33px 간격으로 26열과 16행을 만들고, 끝선까지 그려 마지막 칸을 닫습니다.
+    const gridLeft = 47;
+    const gridRight = gridLeft + 26 * s;
+    const top = 58;
+    const bottom = top + 16 * s;
     g.stroke(COLORS.grid);
     for (let y = top; y <= bottom; y += s) g.line(gridLeft, y + 0.5, gridRight + 1, y + 0.5);
     for (let x = gridLeft; x <= gridRight; x += s) g.line(x + 0.5, top, x + 0.5, bottom + 1);
@@ -357,10 +366,10 @@ function drawPaper(g, h, preview) {
   // blank(무지): 선 없음
 }
 
-function drawText(g, rows, preview) {
+function drawText(g, rows) {
   setInk(g);
-  const x = PAPER.textX - (preview ? 3 : 0);
-  const firstBaseline = PAPER.firstLine - PAPER.baselineOffset - (preview ? 5 : 0);
+  const x = textArea().left;
+  const firstBaseline = PAPER.firstLine - PAPER.baselineOffset;
   rows.forEach((row, i) => {
     g.text(row, x, firstBaseline + i * PAPER.lineGap);
   });
@@ -370,11 +379,9 @@ function drawText(g, rows, preview) {
 //  전체 보기 / 오프스크린 렌더
 // =========================================================
 function renderOffscreen(density) {
-  const pg = P.createGraphics(PAPER.width, PAPER.minHeight);
-  const layout = makeLayout(pg);
-  pg.resizeCanvas(PAPER.width, layout.height);
+  const pg = P.createGraphics(PAPER.width, PAPER.height);
   pg.pixelDensity(density);
-  drawLetter(pg, layout);
+  drawLetter(pg);
   return pg;
 }
 

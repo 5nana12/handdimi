@@ -1,22 +1,27 @@
 import { DIGITS, ENGLISH_LETTERS, HANDWRITING_CHARACTERS, LEGACY_PUNCTUATION } from "./characters.js";
 import { CAP_LINE_UNITS, exportNamedFont, extractGlyphImageData, matchTemplateGlyphScale, traceImageDataToSvg } from "./font.js";
-import { glyphMetricsAtHeight } from "./glyph-metrics.js";
+import { GLYPH_REFERENCE, glyphMetricsAtHeight } from "./glyph-metrics.js";
 import { loadPdfRenderer } from "./main.js";
 
 const pageWidth = 1654;
 const pageHeight = 2339;
 // 현재 템플릿의 글자 영역 높이를 공통 기준 비율로 OCR 좌표에 변환합니다.
-const currentTemplateMetrics = glyphMetricsAtHeight(106);
+const currentTemplateMetrics = glyphMetricsAtHeight(105);
 
 // Pixel coordinates after rendering the full page at pageWidth × pageHeight.
 // 현재 7열 × 12행 양식의 칸 경계와 라벨 위치를 지정했습니다.
 const currentGrid = {
   characters: HANDWRITING_CHARACTERS,
   columns: [70, 286, 502, 718, 934, 1150, 1367, 1583],
+  rows: [260, 423, 586, 749, 912, 1075, 1237, 1400, 1562, 1725, 1888, 2051, 2214],
+  labels: [283, 447, 610, 773, 935, 1098, 1260, 1423, 1586, 1749, 1912, 2074],
+  baselineOffset: currentTemplateMetrics.baselineOffset - 0.5,
+  capHeight: currentTemplateMetrics.capHeight,
+};
+const previousGrid = {
+  ...currentGrid,
   rows: [210, 373, 536, 699, 862, 1025, 1187, 1350, 1512, 1675, 1838, 2001, 2164],
   labels: [237, 401, 564, 727, 889, 1052, 1214, 1377, 1540, 1703, 1866, 2028],
-  baselineOffset: currentTemplateMetrics.baselineOffset,
-  capHeight: currentTemplateMetrics.capHeight,
 };
 // 이전에 내려받은 8열 템플릿도 읽을 수 있도록 좌표를 보관했습니다.
 const legacyGrid = {
@@ -150,7 +155,8 @@ function readGrid(context, { characters, columns, rows, labels, baselineOffset, 
 // 표의 선 위치로 양식을 구분하고, 이전 버전의 숫자 행도 확인합니다.
 function readCells(context) {
   const { data } = context.getImageData(0, 0, pageWidth, pageHeight);
-  if (matchesGrid(data, currentGrid)) return readGrid(context, currentGrid);
+  const grid = [currentGrid, previousGrid].find(candidate => matchesGrid(data, candidate));
+  if (grid) return readGrid(context, grid);
   if (!matchesGrid(data, legacyGrid)) {
     throw new Error("템플릿의 표를 찾지 못했어요. 페이지 전체가 보이게 올려 주세요");
   }
@@ -179,7 +185,8 @@ function eraseEdgeLines({ data, width, height }, threshold) {
 function readCell(context, character, left, right, top, bottom, baseline, fixedScale) {
   const margin = 3;
   const y = top + margin;
-  const imageData = context.getImageData(left + margin, y, right - left - 2 * margin, bottom - top - 2 * margin);
+  const end = fixedScale ? bottom : bottom - margin;
+  const imageData = context.getImageData(left + margin, y, right - left - 2 * margin, end - y);
   const threshold = 155;
   eraseEdgeLines(imageData, threshold);
   let ink = 0;
@@ -198,9 +205,11 @@ export function previewScannedGlyph(glyph) {
   const { imageData, baseline, maximumScale, fixedScale } = glyph.normalized;
   const svg = traceImageDataToSvg(imageData, glyph.normalized);
   // 모든 미리보기에서 같은 크기의 칸과 기준선을 사용합니다.
-  const size = fixedScale ? 1000 / fixedScale * 200 / 140 : 1000 / maximumScale;
+  const size = fixedScale
+    ? GLYPH_REFERENCE.height * GLYPH_REFERENCE.capHeightUnits / GLYPH_REFERENCE.capHeight / fixedScale
+    : 1000 / maximumScale;
   const left = (imageData.width - size) / 2;
-  const top = baseline - (fixedScale ? 0.72 : 0.8) * size;
+  const top = baseline - (fixedScale ? GLYPH_REFERENCE.baseline / GLYPH_REFERENCE.height : 0.8) * size;
   return svg.replace(/viewBox="[^"]*"/, `viewBox="${left} ${top} ${size} ${size}"`);
 }
 

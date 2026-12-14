@@ -14,6 +14,8 @@ const BASELINE_Y = referenceYToCanvas(GLYPH_REFERENCE.baseline, CANVAS_HEIGHT);
 const BOTTOM_Y = referenceYToCanvas(GLYPH_REFERENCE.bottomLine, CANVAS_HEIGHT);
 const GUIDE_LETTER_COLOR = "rgb(235 235 235)";
 const GUIDE_LETTER_WEIGHT = 18;
+const DRAW_LEFT = (CANVAS_WIDTH - CANVAS_HEIGHT + PEN_SIZE) / 2;
+const DRAW_RIGHT = CANVAS_WIDTH - DRAW_LEFT;
 
 // 목록에서 선택한 글자와 업로드 ID를 읽고, 전체 보기에서도 같은 폰트를 열도록 연결합니다.
 const params = new URLSearchParams(location.search);
@@ -93,6 +95,10 @@ const sketch = (p) => {
     return false;
   };
 
+  p.mouseMoved = () => {
+    p.cursor(isInsideCanvas() || !isOverCanvas() ? "default" : "not-allowed");
+  };
+
   p.mouseDragged = () => {
     if (!currentStroke) return;
 
@@ -106,13 +112,17 @@ const sketch = (p) => {
     saveWork();
   };
 
-  function isInsideCanvas() {
+  function isOverCanvas() {
     return p.mouseX >= 0 && p.mouseX <= CANVAS_WIDTH
       && p.mouseY >= 0 && p.mouseY <= CANVAS_HEIGHT;
   }
 
+  function isInsideCanvas() {
+    return isOverCanvas() && p.mouseX >= DRAW_LEFT && p.mouseX <= DRAW_RIGHT;
+  }
+
   function addPoint(x, y) {
-    x = p.constrain(x, 0, CANVAS_WIDTH);
+    x = p.constrain(x, DRAW_LEFT, DRAW_RIGHT);
     y = p.constrain(y, 0, CANVAS_HEIGHT);
 
     const last = currentStroke[currentStroke.length - 1];
